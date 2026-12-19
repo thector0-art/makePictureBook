@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>함께 만드는 그림책</title>
+<meta name="theme-color" content="#ffb23f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="reader.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="rotate"><div><div class="big">📱↻</div><p>태블릿을 옆으로 돌려 주세요</p></div></div>
+
+<main id="app">
+  <!-- 책장 -->
+  <section id="screen-shelf" class="screen">
+    <header class="shelf-top">
+      <h1>📚 우리 그림책</h1>
+      <button id="btn-new" class="btn primary big" data-say="새 책 만들기">✨ 새 책 만들기</button>
+      <button id="btn-gear" class="btn icon gear" aria-label="어른 설정 (길게 누르기)"><span class="ring"></span>⚙️</button>
+    </header>
+    <div id="shelf" class="shelf"></div>
+    <p class="shelf-tip">⚙️ 어른 설정은 1초 동안 꾹 눌러 주세요.</p>
+  </section>
+
+  <!-- 만들기 -->
+  <section id="screen-edit" class="screen" hidden>
+    <header class="ed-top">
+      <button id="ed-home" class="btn icon" aria-label="책장으로" data-say="책장으로 가요">🏠</button>
+      <div id="turn" class="turn"></div>
+      <div class="map-wrap"><div id="map" class="map"></div></div>
+      <button id="btn-dice" class="btn icon" aria-label="이야기 주사위" data-say="이야기 주사위">🎲</button>
+      <button id="btn-done" class="btn good" data-say="다 만들었어요">🎉 다 됐어요</button>
+    </header>
+    <div id="hint" class="hint"></div>
+    <div class="ed-main">
+      <div class="ed-center">
+        <div id="stage-box" class="stage-box">
+          <div id="stage" class="stage">
+            <div class="st-bg"></div>
+            <canvas id="cv" class="st-draw" width="1200" height="900"></canvas>
+            <div id="stl" class="st-layer"></div>
+          </div>
+        </div>
+        <div id="bars">
+          <div id="bar-draw" class="bar bar-draw">
+            <div id="colors" class="colors"></div>
+            <div class="tgrid">
+              <button class="tb size" data-size="0" data-say="가는 붓"><i style="--d:6px"></i></button>
+              <button class="tb size" data-size="1" data-say="보통 붓"><i style="--d:14px"></i></button>
+              <button class="tb size" data-size="2" data-say="굵은 붓"><i style="--d:26px"></i></button>
+              <button class="tb mv" data-act="grow" data-say="크게" hidden>➕</button>
+              <button class="tb mv" data-act="shrink" data-say="작게" hidden>➖</button>
+              <button class="tb mv" data-act="rotate" data-say="돌리기" hidden>🔄</button>
+              <button class="tb tool" data-tool="brush" data-say="그리기">✏️</button>
+              <button class="tb tool" data-tool="eraser" data-say="지우개">🧽</button>
+              <button class="tb tool" data-tool="fill" data-say="색칠하기">🪣</button>
+              <button class="tb tool" data-tool="move" data-say="스티커 옮기기">🤚</button>
+              <button class="tb" data-act="bg" data-say="배경 고르기">🖼️</button>
+              <button class="tb" data-act="sticker" data-say="스티커 붙이기">⭐</button>
+              <button class="tb" data-act="undo" data-say="되돌리기">↩️</button>
+              <button class="tb" data-act="redo" data-say="다시 하기">↪️</button>
+              <button class="tb" data-act="clear" data-say="전체 지우기">🗑️</button>
+            </div>
+          </div>
+          <div id="bar-idea" class="bar bar-idea" hidden>
+            <button id="rec" class="btn rec" data-say="녹음하기">🎤 말해요</button>
+            <div class="recmeter"><div id="recbar"></div><span id="rectime">0:00 / 0:30</span></div>
+            <button id="rec-play" class="btn" data-say="들어 보기">▶ 들어 보기</button>
+            <button id="rec-del" class="btn" data-say="지우기">🗑 지우기</button>
+          </div>
+          <div id="bar-write" class="bar bar-write" hidden>
+            <button id="wr-play" class="btn primary" data-say="동생 이야기 듣기">▶ 동생 이야기 듣기</button>
+            <span id="wr-none" class="mut">아직 녹음이 없어요</span>
+            <button id="wr-tts" class="btn">🔊 내 글 읽어 보기</button>
+          </div>
+        </div>
+      </div>
+      <aside class="ed-side">
+        <div id="qcard" class="qcard"></div>
+        <div id="side-idea" class="side-sec">
+          <div class="cards-head"><b>카드를 하나 골라요</b><button id="btn-reroll" class="btn small" data-say="다시 뽑기">🔄 다시</button></div>
+          <div id="idea-cards" class="idea-cards"></div>
+          <label class="word">아는 글자로 한 낱말 <input id="word" maxlength="8" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label>
+        </div>
+        <div id="side-draw" class="side-sec" hidden><div id="draw-info" class="info"></div></div>
+        <div id="side-write" class="side-sec" hidden>
+          <div id="write-info" class="info"></div>
+          <textarea id="text" placeholder="여기에 한두 문장을 써요" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+          <div class="checks"><div class="chk-q">누가 / 무엇을 / 어떻게가 다 들어갔나요?</div>
+            <label><input type="checkbox" data-c="0"> 누가</label><label><input type="checkbox" data-c="1"> 무엇을</label><label><input type="checkbox" data-c="2"> 어떻게</label>
+          </div>
+        </div>
+        <div class="side-nav">
+          <button id="btn-swap" class="btn" data-say="오늘은 바꿔서">🔄 오늘은 바꿔서</button>
+          <div class="row"><button id="btn-prev" class="btn" aria-label="이전 쪽">◀ 쪽</button><button id="btn-next" class="btn primary grow" data-say="다음">다음 차례 ▶</button></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 마무리 -->
+  <section id="screen-finish" class="screen" hidden>
+    <div class="panel">
+      <h2>🎉 책을 마무리해요</h2>
+      <label>책 제목<input id="f-title" maxlength="30" placeholder="제목을 정해요" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label>
+      <label>지은이<input id="f-authors" maxlength="40" autocomplete="off" spellcheck="false"></label>
+      <div>표지 그림을 골라요</div>
+      <div id="f-covers" class="covers"></div>
+      <div class="row"><button id="f-back" class="btn">◀ 더 만들기</button><button id="f-ok" class="btn good">✨ 표지 만들고 읽기</button></div>
+    </div>
+  </section>
+
+  <!-- 읽기 -->
+  <section id="screen-read" class="screen" hidden><div id="reader-root" style="height:100%"></div></section>
+
+  <!-- 나누기 -->
+  <section id="screen-share" class="screen" hidden>
+    <div class="panel wide">
+      <div class="row between"><h2 id="sh-title">📤 나누기</h2><button id="sh-back" class="btn">◀ 책장</button></div>
+      <p class="lim">서버가 없는 앱이라 <b>보낸 뒤 고친 내용은 원래 책으로 돌아오지 않아요.</b> 함께 고치기는 지원하지 않아요.</p>
+      <div class="share-grid">
+        <div class="sc"><h3>📖 책 파일 (기본)</h3><p>그림·녹음이 모두 들어 있는 HTML 파일 하나. 인터넷 없이 열어서 읽을 수 있어요.</p>
+          <p class="lim">한계: 받는 사람은 읽기만 가능해요. 파일이 크면 메신저 용량 제한에 걸릴 수 있어요.</p>
+          <button id="sh-file" class="btn primary">📖 책 파일 보내기</button></div>
+        <div class="sc"><h3>🖼️ 그림으로 나누기</h3><p>쪽마다 그림과 글을 합친 PNG 묶음(ZIP), 또는 인쇄 화면. 파일을 못 여시는 분께 좋아요.</p>
+          <p class="lim">한계: 녹음 소리는 들어가지 않아요.</p>
+          <div class="row"><button id="sh-png" class="btn primary">🗂️ PNG 묶음</button><button id="sh-print" class="btn">🖨️ 인쇄 화면</button></div></div>
+        <div class="sc"><h3>🔗 고정 링크 (어른용)</h3><p>게시용 묶음을 저장소 <code>books/책이름/</code>에 올리면 <code>?book=책이름</code> 링크로 읽기만 열려요.</p>
+          <p class="lim">한계: GitHub Pages는 공개 웹이에요. 링크를 아는 사람은 누구나 볼 수 있고 검색에 걸릴 수 있어요.</p>
+          <label class="inl">링크 이름 <input id="sh-slug" maxlength="30" spellcheck="false"></label>
+          <label class="inl"><input type="checkbox" id="sh-alias-on" checked> 이름을 별명으로 바꾸기</label>
+          <label class="inl">별명 <input id="sh-alias" maxlength="20" value="꼬마 작가들" spellcheck="false"></label>
+          <button id="sh-pub" class="btn primary">🔗 게시용 묶음 만들기</button></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="print-area"></div>
+<div id="modal-root"></div>
+<script src="assets.js"></script>
+<script src="reader.js"></script>
+<script src="app.js"></script>
+<script src="share.js"></script>
+</body>
+</html>

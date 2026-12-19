@@ -1,0 +1,14 @@
+{
+  "name": "함께 만드는 그림책",
+  "short_name": "그림책",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#fff8ec",
+  "theme_color": "#ffb23f",
+  "lang": "ko",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
