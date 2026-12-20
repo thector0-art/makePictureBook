@@ -230,3 +230,6 @@ code{background:#f6ead9;padding:1px 5px;border-radius:6px;font-size:13px;word-br
 .modal.wide .story b{font-size:52px}
 .modal.wide .story span{font-size:17px}
 .ai-set .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+/* 놀이터 메인으로 가기 */
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;white-space:nowrap}
