@@ -1,33 +1,17 @@
-/* ✨ 그림 마법: 대충 그린 그림을 Claude가 알아보고 수채화풍 그림(SVG)으로 다시 그려 줘요.
-   어른 설정에서 API 키를 넣었을 때만 인터넷으로 보내요. 키가 없거나 인터넷이 안 되면 기기 안에서 '물감 번지기'만 해요. */
+/* ✨ 그림 마법 (모두 무료)
+   - AI 마법: 우리 집 Cloudflare Worker(worker/worker.js)로 그림을 보내면 FLUX.2 [klein]이 수채화 그림책 그림으로 다시 그려요.
+     Cloudflare 무료 요금제 안에서만 돌고 결제 정보가 없어서 요금이 나가지 않아요. (설치: worker/설치안내.md)
+   - Worker가 없거나, 그날 무료량을 다 썼거나, 인터넷이 안 되면 기기 안에서 '물감 번지기'만 해요. */
 (function (g) {
   'use strict';
   const App = g.App, { S, $, h, esc, modal, toast } = App;
-  const MODELS = [['claude-opus-5-5', 'Claude Opus 5.5 (기본 · 가장 잘 그려요)'], ['claude-sonnet-5-5', 'Claude Sonnet 5.5 (더 빠르고 저렴해요)']];
   const W = 1200, H = 900;
 
-  const SYSTEM = `너는 어린이 그림책 삽화가야. 5~10살 아이가 태블릿에 손가락으로 대충 그린 그림을 보고, 무엇을 그렸는지 알아맞힌 다음 같은 장면을 따뜻한 수채화·파스텔 그림책 삽화로 다시 그려.
-
-규칙
-- svg에는 SVG 문서 하나만 넣어. 루트는 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900">.
-- 배경(하늘, 땅, 방 전체 등 화면을 가득 채우는 면)은 그리지 마. 쪽마다 배경 그림이 따로 있어서 겹쳐 놓을 거야. 빈 곳은 투명하게 둬.
-- 아이가 그린 것의 위치·크기·방향을 최대한 지켜. 여러 개를 그렸으면 모두 그려.
-- 아이 그림의 색과 특징(예: 노란 몸, 큰 귀, 웃는 얼굴)을 살려서 더 예쁘게 다듬어.
-- 화풍: 파스텔 색, 부드러운 가장자리, 종이에 물감이 번진 듯한 수채화. <defs>의 filter로 feTurbulence + feDisplacementMap(가장자리 번짐), feGaussianBlur(살짝 번짐)를 쓰고, 색면은 opacity 0.65~0.9로 겹쳐 칠해. 윤곽선은 짙은 갈색(#6b4f3a 근처) 2~4px 부드러운 선.
-- 귀엽고 다정하게. 무섭거나 폭력적인 표현은 쓰지 마.
-- 글자(<text>), <script>, <foreignObject>, <image>, <a>, 외부 링크, on으로 시작하는 속성은 절대 쓰지 마.
-- SVG는 간결하게(대략 120개 요소 이하).
-- label: 무엇을 그렸는지 한국어로 짧게(예: "노란 아기 고양이"). emoji: 어울리는 이모지 하나.
-- 무엇인지 헷갈리면 이야기 문장과 '그려 볼 것'을 보고 가장 그럴듯한 것으로 짐작해.`;
-
-  const SCHEMA = {
-    type: 'object',
-    properties: { label: { type: 'string' }, emoji: { type: 'string' }, svg: { type: 'string' } },
-    required: ['label', 'emoji', 'svg'], additionalProperties: false,
-  };
-
   const st = () => S.settings;
-  const aiReady = () => !!(st().aiOn && st().aiKey);
+  const aiReady = () => !!st().aiUrl;
+  const today = () => new Date().toLocaleDateString('sv');
+  const left = () => { const u = st().magicUse || {}; return Math.max(0, (st().magicPerDay ?? 15) - (u.d === today() ? u.n : 0)); };
+  function spend() { const s = st(), u = s.magicUse && s.magicUse.d === today() ? s.magicUse : { d: today(), n: 0 }; u.n++; s.magicUse = u; App.saveSettings(); }
 
   /* 캔버스 도우미 */
   function hasInk(src) {
@@ -54,82 +38,50 @@
     return c;
   }
 
-  /* SVG 정리: 위험한 요소·속성을 지워요 (그림은 <img>로만 그려서 스크립트는 원래 실행되지 않아요) */
-  function cleanSvg(s) {
-    const m = String(s).match(/<svg[\s\S]*<\/svg>/i); if (!m) throw new Error('SVG가 없어요');
-    const doc = new DOMParser().parseFromString(m[0], 'image/svg+xml');
-    const root = doc.documentElement;
-    if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.getElementsByTagName('parsererror').length) throw new Error('SVG를 읽지 못했어요');
-    root.querySelectorAll('script,foreignObject,image,a,iframe,text').forEach(e => e.remove());
-    root.querySelectorAll('style').forEach(e => { e.textContent = e.textContent.replace(/@import[^;]*;?/gi, '').replace(/url\(\s*['"]?(?!#)[^)]*\)/gi, 'none'); });
-    root.querySelectorAll('*').forEach(e => Array.from(e.attributes).forEach(at => {
-      const n = at.name.toLowerCase(), v = at.value.trim();
-      if (n.startsWith('on')) e.removeAttribute(at.name);
-      else if ((n === 'href' || n === 'xlink:href') && !v.startsWith('#')) e.removeAttribute(at.name);
-      else if (/url\(\s*['"]?(?!#)/i.test(v)) e.removeAttribute(at.name);
-    }));
-    root.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    root.setAttribute('viewBox', root.getAttribute('viewBox') || '0 0 1200 900');
-    root.setAttribute('width', W); root.setAttribute('height', H);
-    return new XMLSerializer().serializeToString(root);
-  }
-  async function svgToCanvas(svg) {
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  /* 배경 + 그림을 합쳐서 작게(512×384, 모델 입력은 512보다 작아야 해요) */
+  async function scene(src) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 384; const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 384);
     try {
-      const img = new Image(); img.src = url; await img.decode();
-      const c = document.createElement('canvas'); c.width = W; c.height = H;
-      c.getContext('2d').drawImage(img, 0, 0, W, H);
-      return c;
-    } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+      const svg = App.A.bgSvg(App.curPage().bg).replace('<svg ', '<svg width="1200" height="900" ');
+      const u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+      const im = new Image(); im.src = u; await im.decode(); x.drawImage(im, 0, 0, 512, 384); URL.revokeObjectURL(u);
+    } catch (e) { }
+    x.drawImage(src, 0, 0, 512, 384);
+    return new Promise(res => c.toBlob(res, 'image/jpeg', 0.88));
+  }
+  async function b64Canvas(b64) {
+    const type = b64.startsWith('/9j/') ? 'image/jpeg' : b64.startsWith('UklGR') ? 'image/webp' : 'image/png';
+    const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const bm = await createImageBitmap(new Blob([u8], { type }));
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    const k = Math.max(W / bm.width, H / bm.height), w = bm.width * k, hh = bm.height * k;
+    x.drawImage(bm, (W - w) / 2, (H - hh) / 2, w, hh);
+    return c;
   }
 
-  /* Claude API 호출 (Messages API, 브라우저에서 직접) */
-  async function askClaude(b64, ctx, fix, signal) {
-    const text = [
-      `이야기: ${ctx.title || '(제목 없음)'}`,
-      ctx.sentence ? `이 쪽 문장: ${ctx.sentence}` : '',
-      ctx.draw ? `그려 볼 것: ${ctx.draw}` : '',
-      `쪽 배경: ${ctx.bg}`,
-      fix ? `아이가 알려 준 것: 이건 "${fix}"래. 꼭 이것으로 그려 줘.` : '',
-      '위 그림을 알아보고 수채화 그림책 삽화 SVG로 다시 그려 줘.',
-    ].filter(Boolean).join('\n');
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST', signal,
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': st().aiKey,
-        'anthropic-version': '2026-10-21',
-        'anthropic-beta': 'server-side-fallback-2026-07-01',
-        'anthropic-dangerous-direct-browser-access': 'true',
-      },
-      body: JSON.stringify({
-        model: st().aiModel || MODELS[0][0],
-        max_tokens: 16000,
-        fallbacks: 'default',
-        system: SYSTEM,
-        output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-        messages: [{ role: 'user', content: [
-          { type: 'image', source: { type: 'base64', media_type: 'image/png', data: b64 } },
-          { type: 'text', text },
-        ] }],
-      }),
-    });
+  /* 우리 Worker에 보내기 */
+  const KID = {
+    pass: '어른 설정의 Worker 암호를 확인해 주세요.',
+    noai: 'Worker에 Workers AI 연결(AI)이 빠졌어요. 어른에게 알려 주세요.',
+    quota: '오늘 무료 마법을 다 썼어요. 내일 아침 9시에 다시 채워져요. 대신 물감 번지기는 할 수 있어요.',
+    safety: '이 그림은 마법을 쓸 수 없었어요. 다르게 그려 볼까요?',
+    bad: '그림을 보내지 못했어요. 다시 해 봐요.',
+    empty: '마법 서버가 바빠요. 잠시 뒤에 다시 해 봐요.',
+    server: '마법 서버가 바빠요. 잠시 뒤에 다시 해 봐요.',
+  };
+  async function askWorker(src, ctx, fix, signal) {
+    const fd = new FormData();
+    fd.append('image', await scene(src), 'drawing.jpg');
+    fd.append('story', [ctx.sentence, ctx.draw ? '그려 볼 것: ' + ctx.draw : ''].filter(Boolean).join(' / ').slice(0, 280));
+    if (fix) fd.append('hint', fix.slice(0, 40));
+    const r = await fetch(st().aiUrl, { method: 'POST', signal, headers: { 'X-Magic-Pass': st().aiPass || '' }, body: fd });
     let j = null; try { j = await r.json(); } catch (e) { }
-    if (!r.ok) {
-      const msg = (j && j.error && j.error.message) || '';
-      const e = new Error(msg || ('HTTP ' + r.status)); e.status = r.status; e.kind = 'http';
-      if (r.status === 401 || r.status === 403) e.kid = '어른 설정의 API 키를 확인해 주세요.';
-      else if (r.status === 429) e.kid = '마법을 너무 많이 썼어요. 조금 쉬었다가 다시 해 봐요.';
-      else if (/credit/i.test(msg)) e.kid = 'API 계정의 크레딧이 모자라요. 어른에게 알려 주세요.';
-      else if (r.status >= 500) e.kid = '마법 서버가 바빠요. 잠시 뒤에 다시 해 봐요.';
-      throw e;
+    if (!r.ok || !j || !j.image) {
+      const kind = (j && j.error) || (r.status === 401 ? 'pass' : r.status === 429 ? 'quota' : 'server');
+      const e = new Error(kind); e.kind = kind; e.kid = KID[kind] || KID.server; throw e;
     }
-    if (j.stop_reason === 'refusal') { const e = new Error('refusal'); e.kid = '이 그림은 마법을 쓸 수 없었어요. 다르게 그려 볼까요?'; throw e; }
-    if (j.stop_reason === 'max_tokens') { const e = new Error('max_tokens'); e.kid = '그림이 너무 복잡했어요. 다시 해 봐요.'; throw e; }
-    const tb = (j.content || []).find(c => c.type === 'text');
-    if (!tb) throw new Error('빈 답');
-    const out = JSON.parse(tb.text);
-    return { label: String(out.label || '').slice(0, 30), emoji: String(out.emoji || '✨').slice(0, 8), svg: cleanSvg(out.svg) };
+    return { label: fix || '', emoji: '✨', canvas: await b64Canvas(j.image) };
   }
 
   /* 미리보기 창 */
@@ -144,12 +96,13 @@
     const src = App.ink.canvas();
     if (!hasInk(src)) { App.hint('먼저 그림을 조금 그려 봐요 ✏️'); App.say('먼저 그림을 그려 봐요'); return; }
     if (!aiReady()) { offline(src, null); return; }
+    if (left() <= 0) { offline(src, null, false, '오늘 AI 마법은 다 썼어요. 내일 또 해요!'); return; }
     const ctx = App.ink.context();
-    const b64 = snapshotB64(src);
+    const b64 = snapshotB64(src); // 미리보기용
     const m = modal(`<h2 class="mg-h">✨ 마법 가루를 뿌리는 중…</h2>
       <div class="mg-row"><div class="mg-before"></div><div class="mg-arrow">➜</div><div class="mg-prev"><div class="mg-wait"><span>✨</span><span>🎨</span><span>🖌️</span></div></div></div>
-      <p class="mg-msg mut">그림을 알아보고 수채화로 다시 그리고 있어요. 30초~1분쯤 걸려요.</p>
-      <div class="mg-fix" hidden><label class="inl">아니야, 이건 <input class="mg-fix-in" maxlength="20" placeholder="예: 강아지" autocomplete="off" spellcheck="false"></label></div>
+      <p class="mg-msg mut">그림을 알아보고 수채화로 다시 그리고 있어요. 10~30초쯤 걸려요.</p>
+      <div class="mg-fix" hidden><label class="inl">다시 그릴 때 알려 줄래요? 이건 <input class="mg-fix-in" maxlength="20" placeholder="예: 강아지" autocomplete="off" spellcheck="false"></label></div>
       <div class="acts mg-acts"><button class="btn" data-a="cancel">그만두기</button></div>`, 'magic');
     const before = $('.mg-before', m.el); const bimg = h('img'); bimg.src = 'data:image/png;base64,' + b64; before.appendChild(bimg);
     let ac = null, alive = true, result = null;
@@ -173,17 +126,18 @@
       clearInterval(timer); timer = setInterval(() => { if (!alive) return clearInterval(timer); msg.textContent = `그림을 알아보고 수채화로 다시 그리고 있어요… ${Math.round((Date.now() - start) / 1000)}초`; }, 1000);
       ac = new AbortController();
       try {
-        const r = await askClaude(b64, ctx, fix, ac.signal);
-        const canvas = await svgToCanvas(r.svg);
+        const r = await askWorker(src, ctx, fix, ac.signal);
+        const canvas = r.canvas;
         if (!alive) return;
-        result = { ...r, canvas };
+        spend();
+        result = { ...r, label: r.label || '마법 그림' };
         clearInterval(timer);
-        $('.mg-h', m.el).textContent = `${r.emoji} 이건 “${r.label}” 같아요!`;
-        msg.textContent = '바꿀까요? 바꾼 다음에도 ↩️ 되돌리기로 원래 그림을 다시 볼 수 있어요.';
+        $('.mg-h', m.el).textContent = '✨ 짜잔! 이렇게 바뀌었어요';
+        msg.textContent = `바꿀까요? 바꾼 다음에도 ↩️ 되돌리기로 원래 그림을 다시 볼 수 있어요. (오늘 남은 AI 마법 ${left()}번)`;
         previewBox(m, canvas);
         $('.mg-fix', m.el).hidden = false;
         setActs('<button class="btn" data-a="keep">그대로 둘래요</button><button class="btn" data-a="again">🔁 다시 그려 줘</button><button class="btn good" data-a="ok">✨ 이걸로 바꿀래요</button>');
-        App.say(`이건 ${r.label} 같아요`);
+        App.say('짜잔');
       } catch (e) {
         clearInterval(timer);
         if (!alive || (e && e.name === 'AbortError')) return;
@@ -199,11 +153,11 @@
     void t0;
   }
 
-  function offline(src, _x, direct) {
+  function offline(src, _x, direct, why) {
     const out = watercolor(src);
     if (direct) { App.ink.replace(out); App.hint('물감이 번진 것처럼 바꿨어요 🎨 ↩️ 로 되돌릴 수 있어요', 5000); return; }
     const m = modal(`<h2>🎨 물감 번지기</h2><div class="mg-row"><div class="mg-prev"></div></div>
-      <p class="mut">${st().aiOn ? 'AI 키가 아직 없어요.' : 'AI 그림 마법은 꺼져 있어요.'} 지금은 기기 안에서 <b>물감이 번진 느낌</b>만 줄 수 있어요. 그림을 알아보고 새로 그려 주는 마법은 어른 설정(⚙️ 길게 누르기)에서 켤 수 있어요.</p>
+      <p class="mut">${why || 'AI 그림 마법은 아직 연결되지 않았어요.'} 지금은 기기 안에서 <b>물감이 번진 느낌</b>만 줄 수 있어요.${why ? '' : ' 그림을 알아보고 새로 그려 주는 무료 마법은 어른 설정(⚙️ 길게 누르기)에서 연결할 수 있어요.'}</p>
       <div class="acts"><button class="btn" data-a="no">그대로 둘래요</button><button class="btn good" data-a="ok">🎨 이렇게 바꿀래요</button></div>`, 'magic');
     previewBox(m, out);
     m.el.onclick = e => { const a = e.target.dataset && e.target.dataset.a; if (!a) return; m.close(); if (a === 'ok') { App.ink.replace(out); App.hint('↩️ 로 되돌릴 수 있어요', 4000); } };
@@ -212,20 +166,35 @@
   /* 어른 설정에 들어갈 칸 */
   function settingsHtml() {
     const s = st();
-    return `<div class="ai-set"><h3>✨ 그림 마법 (AI)</h3>
-      <label><input type="checkbox" id="s-ai" ${s.aiOn ? 'checked' : ''}> 그림 마법 켜기</label>
-      <label>Claude API 키 <input id="s-ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-..." value="${esc(s.aiKey || '')}"></label>
-      <label>모델 <select id="s-ai-model">${MODELS.map(([v, n]) => `<option value="${v}" ${(s.aiModel || MODELS[0][0]) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-      <p class="lim">켜면 <b>✨ 마법 그림</b> 버튼을 누를 때마다 그 쪽의 그림(사진 아님)과 이야기 문장이 Anthropic(Claude API)으로 보내져요. 그 밖에는 아무것도 보내지 않아요.<br>
-      키는 이 기기의 브라우저에만 저장돼요. 이 기기를 쓰는 사람은 키를 볼 수 있으니 <b>이 앱 전용 키</b>를 만들고 Claude Console에서 <b>사용 한도</b>를 낮게 정해 두세요. 요금은 키 주인의 계정으로 나가요(Opus 기준 한 번에 대략 100~300원, Sonnet은 그 절반쯤).</p></div>`;
+    return `<div class="ai-set"><h3>✨ 그림 마법 (무료 AI)</h3>
+      <label>Worker 주소 <input id="s-ai-url" autocomplete="off" spellcheck="false" placeholder="https://picbook-magic.내이름.workers.dev" value="${esc(s.aiUrl || '')}"></label>
+      <label>Worker 암호 <input id="s-ai-pass" type="password" autocomplete="off" spellcheck="false" value="${esc(s.aiPass || '')}"></label>
+      <label>하루 AI 마법 횟수 <input id="s-ai-per" type="number" min="0" max="200" value="${s.magicPerDay ?? 15}" style="width:90px"></label>
+      <div class="row"><button class="btn small" id="s-ai-test" type="button">🔌 연결 확인</button><span id="s-ai-res" class="mut"></span></div>
+      <p class="lim">Worker 주소를 비워 두면 기기 안 <b>물감 번지기</b>만 해요. Cloudflare 무료 Worker를 연결하면 AI가 그림을 알아보고 수채화 그림책 그림으로 다시 그려 줘요. 결제 정보가 없어서 요금이 나가지 않고, 하루 무료량을 다 쓰면 그날만 멈춰요(매일 오전 9시에 다시 채워져요).<br>
+      마법을 누르면 그 쪽 그림(작게 줄인 것)과 문장이 우리 Worker를 거쳐 Cloudflare로 보내져요. 만드는 법: 저장소의 <code>worker/설치안내.md</code></p></div>`;
   }
   function settingsSave(root) {
     const s = st();
-    s.aiOn = $('#s-ai', root).checked;
-    s.aiKey = $('#s-ai-key', root).value.trim();
-    s.aiModel = $('#s-ai-model', root).value;
+    s.aiUrl = $('#s-ai-url', root).value.trim().replace(/\/+$/, '');
+    s.aiPass = $('#s-ai-pass', root).value;
+    s.magicPerDay = Math.max(0, +$('#s-ai-per', root).value || 0);
+  }
+  function settingsBind(root) {
+    $('#s-ai-test', root).onclick = async () => {
+      const out = $('#s-ai-res', root), u = $('#s-ai-url', root).value.trim(), pw = $('#s-ai-pass', root).value;
+      if (!/^https:\/\//.test(u)) { out.textContent = '❗ https:// 로 시작하는 주소를 넣어 주세요'; return; }
+      out.textContent = '확인 중…';
+      try {
+        const j = await (await fetch(u)).json();
+        if (!j.ok) { out.textContent = '❗ 응답이 이상해요. 주소를 확인해 주세요'; return; }
+        if (!j.ai) { out.textContent = '⚠️ 연결은 됐는데 Workers AI 바인딩(AI)이 없어요'; return; }
+        const r = await fetch(u, { method: 'POST', headers: { 'X-Magic-Pass': pw } });
+        out.textContent = r.status === 401 ? '❗ 암호가 맞지 않아요' : '✅ 연결됐어요! 저장을 눌러 주세요';
+      } catch (e) { out.textContent = '❗ 연결이 안 돼요. 주소를 확인해 주세요'; }
+    };
   }
 
-  App.magic = { run, settingsHtml, settingsSave, aiReady, cleanSvg };
+  App.magic = { run, settingsHtml, settingsSave, settingsBind, aiReady };
   $('#btn-magic').onclick = run;
 })(window);

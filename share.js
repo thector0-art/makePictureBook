@@ -157,15 +157,17 @@
     const st = S.settings; let usage = '';
     try { const e = await navigator.storage.estimate(); usage = `저장 공간: ${(e.usage / 1048576).toFixed(1)}MB 사용 / ${(e.quota / 1048576).toFixed(0)}MB 가능`; } catch (e) { }
     const m = modal(`<h2>⚙️ 어른 설정</h2><div class="set">${st.players.map((p, i) => `<label>${i + 1}번 아이 이름 <input data-n="${i}" value="${esc(p.name)}" maxlength="8"> 나이 <input data-a="${i}" type="number" min="3" max="15" value="${p.age}" style="width:80px"></label>`).join('')}
-      <label><input type="checkbox" id="s-voice" ${st.voiceGuide ? 'checked' : ''}> 버튼 안내 음성 켜기 (동생 차례일 때만 들려요)</label></div>
+      <label><input type="checkbox" id="s-voice" ${st.voiceGuide ? 'checked' : ''}> 버튼 안내 음성 켜기 (동생 차례일 때만 들려요)</label>
+      <label><input type="checkbox" id="s-long" ${st.longBook ? 'checked' : ''}> ‘우리가 직접 만들기’를 8쪽으로 (끄면 5쪽)</label></div>
       ${App.magic ? App.magic.settingsHtml() : ''}
       <p class="lim">📱 기록은 <b>이 기기, 이 브라우저</b>에만 남아요. 다른 기기나 다른 브라우저에는 없고, 브라우저 데이터를 지우면 사라져요. 소중한 책은 ‘나누기’로 파일을 내려받아 두세요.</p>
       <p>${usage}</p><p class="mut">${Rd.TTS.ok ? '🔊 읽어 주는 목소리: 사용 가능' : '🔇 이 기기에는 한국어 읽어 주기 목소리가 없어요'}</p>
       <div class="acts"><button class="btn primary" data-ok>저장</button></div>`, 'set');
+    if (App.magic && App.magic.settingsBind) App.magic.settingsBind(m.el);
     $('[data-ok]', m.el).onclick = async () => {
       $$('[data-n]', m.el).forEach(i => st.players[+i.dataset.n].name = i.value.trim() || st.players[+i.dataset.n].name);
       $$('[data-a]', m.el).forEach(i => st.players[+i.dataset.a].age = +i.value || st.players[+i.dataset.a].age);
-      st.voiceGuide = $('#s-voice', m.el).checked;
+      st.voiceGuide = $('#s-voice', m.el).checked; st.longBook = $('#s-long', m.el).checked;
       if (App.magic) App.magic.settingsSave(m.el);
       await App.saveSettings(); m.close(); toast('저장했어요');
     };

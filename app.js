@@ -12,7 +12,7 @@
   const BASE = ['write', 'idea', 'draw'];
   const ROLES = { idea: { icon: '💡', name: '이야기' }, draw: { icon: '🎨', name: '그림' }, write: { icon: '✍️', name: '글' } };
   const ORDER = ['idea', 'draw', 'write'];
-  const DEFAULTS = { players: [{ name: '시우', age: 10, color: '#7fa6e6' }, { name: '연우', age: 6, color: '#ee99bd' }, { name: '린우', age: 5, color: '#f2b36b' }], voiceGuide: true, aiOn: false, aiKey: '', aiModel: 'claude-opus-5-5' };
+  const DEFAULTS = { players: [{ name: '시우', age: 10, color: '#7fa6e6' }, { name: '연우', age: 6, color: '#ee99bd' }, { name: '린우', age: 5, color: '#f2b36b' }], voiceGuide: true, longBook: false, aiUrl: '', aiPass: '', magicPerDay: 15, magicUse: { d: '', n: 0 } };
   const OLD_COLORS = { '#3b82f6': '#7fa6e6', '#ec4899': '#ee99bd', '#f59e0b': '#f2b36b' };
 
   const S = { settings: null, books: [], book: null, pi: 0, turn: 'idea', tool: 'brush', size: 1, color: COLORS[0], ops: [], redo: [], baseInk: false, inkDirty: false, dirty: false, selId: null, rec: null, audio: null, loadTok: 0 };
@@ -41,6 +41,7 @@
   async function loadSettings() {
     const r = await dbReq('meta', 'readonly', o => o.get('settings'));
     S.settings = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), r ? r.v : {});
+    delete S.settings.aiKey; delete S.settings.aiModel; delete S.settings.aiOn; // 예전 유료(Claude API) 설정은 지워요
     S.settings.players.forEach(p => { if (OLD_COLORS[p.color]) p.color = OLD_COLORS[p.color]; });
   }
   const saveSettings = () => dbPut('meta', { k: 'settings', v: S.settings });
@@ -158,29 +159,36 @@
     };
   }
   function storyPicker() {
-    const m = modal('<h2>📚 어떤 이야기를 만들까요?</h2><div class="stories"></div><div class="acts"><button class="btn" data-x>취소</button></div>');
-    const box = $('.stories', m.el);
-    (g.Stories || []).forEach(st => {
-      const b = h('button', 'story', `<b>${st.e}</b><span>${esc(st.title)}</span>`); b.style.setProperty('--c', st.color);
-      b.dataset.say = st.title;
-      b.onclick = async () => {
-        m.close(); const bk = newStoryBook(st); await dbPut('books', bk).catch(() => { }); S.book = bk;
-        await editBook(bk, 0);
-        hint(`「${st.title}」 시작! 문장을 고르고 그림을 그려요 🎨`, 6000);
-      };
-      box.appendChild(b);
-    });
-    $('[data-x]', m.el).onclick = m.close;
-  }
-  function freeBookFlow() {
-    const m = modal('<h2>몇 쪽짜리 책을 만들까요?</h2><div class="acts" style="justify-content:stretch"><button class="btn primary grow big" data-n="5">5쪽 (기본)</button><button class="btn grow big" data-n="8">8쪽</button></div><div class="acts"><button class="btn" data-n="0">취소</button></div>');
-    m.el.onclick = async e => {
-      const n = e.target.dataset && e.target.dataset.n; if (n == null) return; m.close();
-      if (n === '0') return;
-      const b = newBook(+n); await dbPut('books', b).catch(() => { }); S.book = b;
-      await editBook(b, 0);
-      openDice(true);
+    let cat = 'all';
+    const all = g.Stories || [], cats = [{ id: 'all', name: '모두', e: '✨' }].concat(g.StoryCats || []);
+    const m = modal('<h2>📚 어떤 이야기를 만들까요?</h2><div class="cats"></div><div class="stories"></div><div class="acts"><button class="btn" data-x>취소</button><button class="btn primary" data-rnd>🎲 아무거나 골라 줘</button></div>', 'wide');
+    const cbox = $('.cats', m.el), box = $('.stories', m.el);
+    const start = async st => {
+      m.close(); const bk = newStoryBook(st); await dbPut('books', bk).catch(() => { }); S.book = bk;
+      await editBook(bk, 0);
+      hint(`「${st.title}」 시작! 문장을 고르고 그림을 그려요 🎨`, 6000);
     };
+    const list = () => all.filter(st => cat === 'all' || st.cat === cat);
+    const drawCats = () => {
+      cbox.innerHTML = '';
+      cats.forEach(c => { const b = h('button', 'cat-chip' + (cat === c.id ? ' on' : ''), `${c.e} ${esc(c.name)}`); b.dataset.say = c.name; b.onclick = () => { cat = c.id; drawCats(); drawList(); }; cbox.appendChild(b); });
+    };
+    const drawList = () => {
+      box.innerHTML = '';
+      list().forEach(st => {
+        const b = h('button', 'story', `<b>${st.e}</b><span>${esc(st.title)}</span>`); b.style.setProperty('--c', st.color);
+        b.dataset.say = st.title; b.onclick = () => start(st);
+        box.appendChild(b);
+      });
+    };
+    drawCats(); drawList();
+    $('[data-x]', m.el).onclick = m.close;
+    $('[data-rnd]', m.el).onclick = () => start(pick(list(), 1)[0]);
+  }
+  async function freeBookFlow() {
+    const b = newBook(S.settings.longBook ? 8 : 5); await dbPut('books', b).catch(() => { }); S.book = b;
+    await editBook(b, 0);
+    openDice(true);
   }
   function openDice(first) {
     const b = S.book;
