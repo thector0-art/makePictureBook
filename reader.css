@@ -6,31 +6,31 @@
 .stage .st-layer{pointer-events:none}
 .st-sticker{position:absolute;line-height:1;font-size:calc(var(--s,.15) * var(--w,600px));white-space:nowrap;transform-origin:center;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;user-select:none;-webkit-user-select:none}
 
-.rd{position:relative;display:flex;flex-direction:column;width:100%;height:100%;background:#fff8ec;color:#3a2a1a;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;overflow:hidden}
+.rd{position:relative;display:flex;flex-direction:column;width:100%;height:100%;background:radial-gradient(ellipse 45% 40% at 6% 10%,rgba(247,190,200,.35),transparent 70%),radial-gradient(ellipse 40% 40% at 95% 90%,rgba(176,206,245,.35),transparent 70%),#fdf6ec;color:#5a4636;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;overflow:hidden}
 .rd-top{display:flex;align-items:center;gap:12px;padding:8px 14px;min-height:64px}
 .rd-title{flex:1;font-weight:800;font-size:20px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rd-pg{min-width:64px;text-align:right;font-weight:700;color:#8a6d4b}
-.rd-btn{min-width:56px;min-height:56px;border:0;border-radius:18px;background:#ffb23f;color:#fff;font-size:24px;font-weight:800;box-shadow:0 4px 0 #d98a12;cursor:pointer;padding:0 16px;touch-action:manipulation;font-family:inherit}
-.rd-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #d98a12}
+.rd-pg{min-width:64px;text-align:right;font-weight:700;color:#94785c}
+.rd-btn{min-width:56px;min-height:56px;border:0;border-radius:18px;background:#f4a38c;color:#fff;font-size:24px;font-weight:800;box-shadow:0 4px 0 #d9836d;cursor:pointer;padding:0 16px;touch-action:manipulation;font-family:inherit}
+.rd-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #d9836d}
 .rd-btn[disabled]{opacity:.3}
 .rd-main{flex:1;min-height:0;display:flex;align-items:stretch;gap:8px;padding:0 10px 14px}
 .rd-view{flex:1;min-width:0;overflow:hidden;touch-action:pan-y;position:relative}
 .rd-track{display:flex;height:100%;transition:transform .45s cubic-bezier(.3,.8,.3,1)}
 .rd-slide{flex:0 0 100%;display:flex;align-items:center;justify-content:center;gap:2.5vw;padding:4px 8px;min-width:0}
-.rd-stagewrap{flex:0 0 auto;width:min(60vw,calc((100vh - 150px) * 4 / 3));position:relative;box-shadow:0 8px 24px rgba(90,60,20,.25);border-radius:14px}
+.rd-stagewrap{flex:0 0 auto;width:min(60vw,calc((100vh - 150px) * 4 / 3));position:relative;box-shadow:0 8px 26px rgba(130,95,60,.2);border-radius:14px}
 .rd-stagewrap .stage{width:100%;aspect-ratio:4/3}
 .rd-textwrap{flex:1;min-width:0;max-width:34vw;display:flex;flex-direction:column;gap:14px;align-items:flex-start}
 .rd-text{margin:0;font-size:clamp(20px,2.6vw,34px);line-height:1.7;font-weight:600;word-break:keep-all}
 .rd-text .sent{border-radius:8px;padding:0 3px;transition:background .2s}
-.rd-text .sent.on{background:#ffe27a}
+.rd-text .sent.on{background:#fbe3a6}
 .rd-text.reading{text-shadow:0 0 0 #000}
-.rd-empty{color:#b39b7d;font-size:20px}
+.rd-empty{color:#b9a28a;font-size:20px}
 .rd-play{display:flex;gap:10px;flex-wrap:wrap}
-.rd-note{font-size:15px;color:#8a6d4b}
-.rd-cover-title{position:absolute;left:0;right:0;bottom:0;padding:16px 18px;background:rgba(255,248,236,.88);text-align:center;font-weight:900;font-size:calc(var(--w,600px) * .07)}
-.rd-cover-title small{display:block;font-size:.5em;font-weight:700;color:#8a6d4b;margin-top:4px}
+.rd-note{font-size:15px;color:#94785c}
+.rd-cover-title{position:absolute;left:0;right:0;bottom:0;padding:16px 18px;background:rgba(253,246,236,.86);text-align:center;font-weight:900;font-size:calc(var(--w,600px) * .07)}
+.rd-cover-title small{display:block;font-size:.5em;font-weight:700;color:#94785c;margin-top:4px}
 .rd-end{font-size:clamp(28px,4vw,52px);font-weight:900;text-align:center}
-.rd-ro{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:13px;color:#8a6d4b;padding:2px}
+.rd-ro{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:13px;color:#94785c;padding:2px}
 @media (orientation:portrait){
   .rd-slide{flex-direction:column;justify-content:flex-start;overflow:auto}
   .rd-stagewrap{width:100%}

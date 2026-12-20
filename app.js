@@ -7,12 +7,13 @@
   const h = Rd.h, esc = Rd.esc;
   const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
   const pick = (arr, n) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
-  const COLORS = ['#222222', '#8b5a2b', '#e53935', '#ff8a3d', '#ffd23f', '#7ccf5a', '#1b9e4b', '#3ec6e0', '#2f6fe0', '#8e5be8', '#ff7eb6', '#ffffff'];
+  const COLORS = ['#5b4636', '#b07d5b', '#f08a84', '#f7a978', '#f9d77e', '#bde38f', '#7cc4a0', '#93d3e6', '#8eaaf0', '#b89cf0', '#f6a9c9', '#ffffff'];
   const SIZES = [6, 14, 28];
   const BASE = ['write', 'idea', 'draw'];
   const ROLES = { idea: { icon: '💡', name: '이야기' }, draw: { icon: '🎨', name: '그림' }, write: { icon: '✍️', name: '글' } };
   const ORDER = ['idea', 'draw', 'write'];
-  const DEFAULTS = { players: [{ name: '시우', age: 10, color: '#3b82f6' }, { name: '연우', age: 6, color: '#ec4899' }, { name: '린우', age: 5, color: '#f59e0b' }], voiceGuide: true };
+  const DEFAULTS = { players: [{ name: '시우', age: 10, color: '#7fa6e6' }, { name: '연우', age: 6, color: '#ee99bd' }, { name: '린우', age: 5, color: '#f2b36b' }], voiceGuide: true, aiOn: false, aiKey: '', aiModel: 'claude-opus-5-5' };
+  const OLD_COLORS = { '#3b82f6': '#7fa6e6', '#ec4899': '#ee99bd', '#f59e0b': '#f2b36b' };
 
   const S = { settings: null, books: [], book: null, pi: 0, turn: 'idea', tool: 'brush', size: 1, color: COLORS[0], ops: [], redo: [], baseInk: false, inkDirty: false, dirty: false, selId: null, rec: null, audio: null, loadTok: 0 };
 
@@ -40,6 +41,7 @@
   async function loadSettings() {
     const r = await dbReq('meta', 'readonly', o => o.get('settings'));
     S.settings = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), r ? r.v : {});
+    S.settings.players.forEach(p => { if (OLD_COLORS[p.color]) p.color = OLD_COLORS[p.color]; });
   }
   const saveSettings = () => dbPut('meta', { k: 'settings', v: S.settings });
 
@@ -63,10 +65,20 @@
   function show(name) { $$('.screen').forEach(s => s.hidden = s.id !== 'screen-' + name); }
   const curPage = () => S.book.pages[S.pi];
   const nPages = () => S.book.pages.length;
-  const Q = i => A.QS[nPages()][i];
+  const isEasy = b => { b = b || S.book; return !!(b && b.mode === 'easy'); };
+  const storyOf = b => (g.Stories || []).find(s => s.id === (b || S.book).story);
+  const spage = (p, b) => { const s = storyOf(b); return s && s.pages[p.sp != null ? p.sp : 0]; };
+  const Q = i => isEasy() ? { s: (spage(S.book.pages[i]) || { s: 1 }).s } : A.QS[nPages()][i];
   function playerFor(role, p) { const o = (p && p.offset) || 0; for (let i = 0; i < 3; i++) if (BASE[(i + o) % 3] === role) return S.settings.players[i]; }
+  // 쉬운 모드: 쪽마다 그리는 사람이 한 명씩 돌아가요 (막내부터)
+  function drawer(i) { const pl = S.settings.players, ord = [2, 1, 0]; const p = S.book.pages[i == null ? S.pi : i]; return pl[ord[((i == null ? S.pi : i) + ((p && p.offset) || 0)) % 3]]; }
   function newPage() { return { id: uid(), bg: 'blank', stickers: [], drawing: null, text: '', checks: [0, 0, 0], audio: null, audioType: '', idea: null, word: '', offset: 0, cards: null, cardPool: '' }; }
   function newBook(n) { return { id: uid(), title: '', authors: [], pageCount: n, created: Date.now(), updated: Date.now(), pages: Array.from({ length: n }, newPage), coverPage: 0, finished: false, dice: null }; }
+  function newStoryBook(st) {
+    const b = newBook(st.pages.length); b.mode = 'easy'; b.story = st.id; b.title = st.title;
+    b.pages.forEach((p, i) => { p.sp = i; p.bg = st.pages[i].bg; p.choice = null; });
+    return b;
+  }
 
   /* ---------- 저장 ---------- */
   let saveChain = Promise.resolve(), debT;
@@ -102,7 +114,7 @@
   /* ---------- 말 안내 ---------- */
   function say(t) {
     if (!S.settings.voiceGuide || !S.book || $('#screen-edit').hidden) return;
-    const pl = playerFor(S.turn, curPage()); if (!pl || pl.age > 7) return;
+    const pl = isEasy() ? drawer() : playerFor(S.turn, curPage()); if (!pl || pl.age > 7) return;
     if (Rd.TTS.ok) { Rd.stopSpeak(); Rd.speak(t, { rate: 1 }); }
   }
   document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('[data-say]'); if (b) say(b.dataset.say); }, true);
@@ -116,7 +128,7 @@
       const el = h('button', 'book');
       const c = h('div', 'cvr'); c.appendChild(Rd.stage(rdPage(b.pages[b.coverPage || 0] || newPage())));
       el.appendChild(c);
-      el.appendChild(h('div', '', esc(b.title || '이름 없는 책') + `<small>${b.finished ? '완성 · ' : '만드는 중 · '}${b.pages.length}쪽</small>`));
+      el.appendChild(h('div', '', esc(b.title || '이름 없는 책') + `<small>${b.finished ? '완성 · ' : '만드는 중 · '}${b.pages.length}쪽${isEasy(b) ? ' · 이야기 고르기' : ''}</small>`));
       el.onclick = () => bookMenu(b);
       sh.appendChild(el);
     });
@@ -136,6 +148,31 @@
 
   /* ---------- 새 책 ---------- */
   function newBookFlow() {
+    const m = modal(`<h2>어떻게 만들까요?</h2><div class="modes">
+      <button class="mode easy" data-m="easy"><b>📚</b><span>이야기 골라서 만들기</span><small>준비된 이야기에서 문장을 고르고 그림만 그려요. 금방 완성돼요!</small></button>
+      <button class="mode" data-m="free"><b>✏️</b><span>우리가 직접 만들기</span><small>주사위로 이야기를 정하고, 말하고, 글도 직접 써요.</small></button></div>
+      <div class="acts"><button class="btn" data-m="x">취소</button></div>`);
+    m.el.onclick = e => {
+      const b = e.target.closest('[data-m]'); if (!b) return; m.close();
+      if (b.dataset.m === 'easy') storyPicker(); else if (b.dataset.m === 'free') freeBookFlow();
+    };
+  }
+  function storyPicker() {
+    const m = modal('<h2>📚 어떤 이야기를 만들까요?</h2><div class="stories"></div><div class="acts"><button class="btn" data-x>취소</button></div>');
+    const box = $('.stories', m.el);
+    (g.Stories || []).forEach(st => {
+      const b = h('button', 'story', `<b>${st.e}</b><span>${esc(st.title)}</span>`); b.style.setProperty('--c', st.color);
+      b.dataset.say = st.title;
+      b.onclick = async () => {
+        m.close(); const bk = newStoryBook(st); await dbPut('books', bk).catch(() => { }); S.book = bk;
+        await editBook(bk, 0);
+        hint(`「${st.title}」 시작! 문장을 고르고 그림을 그려요 🎨`, 6000);
+      };
+      box.appendChild(b);
+    });
+    $('[data-x]', m.el).onclick = m.close;
+  }
+  function freeBookFlow() {
     const m = modal('<h2>몇 쪽짜리 책을 만들까요?</h2><div class="acts" style="justify-content:stretch"><button class="btn primary grow big" data-n="5">5쪽 (기본)</button><button class="btn grow big" data-n="8">8쪽</button></div><div class="acts"><button class="btn" data-n="0">취소</button></div>');
     m.el.onclick = async e => {
       const n = e.target.dataset && e.target.dataset.n; if (n == null) return; m.close();
@@ -174,9 +211,14 @@
   const base = document.createElement('canvas'); base.width = 1200; base.height = 900;
   const bctx = base.getContext('2d', { willReadFrequently: true });
 
+  const firstTurn = () => isEasy() ? 'draw' : 'idea';
   async function editBook(b, i) {
-    S.book = b; show('edit'); fitStage();
-    await loadPage(i || 0); setTurn('idea');
+    S.book = b; show('edit');
+    $('#screen-edit').classList.toggle('easy', isEasy());
+    $('#btn-done').textContent = isEasy() ? '📖 완성 보기' : '🎉 다 됐어요';
+    if (isEasy() && !['brush', 'eraser'].includes(S.tool)) S.tool = 'brush';
+    fitStage();
+    await loadPage(i || 0); setTurn(firstTurn());
   }
   function fitStage() {
     const bx = $('#stage-box'); if (!bx) return;
@@ -200,23 +242,34 @@
   async function goPage(i, turn) {
     if (i < 0 || i >= nPages()) return;
     stopRec(); stopAudio(); await saveNow();
-    await loadPage(i); setTurn(turn || 'idea');
+    await loadPage(i); setTurn(isEasy() ? 'draw' : (turn || 'idea'));
   }
 
   /* 차례 */
   function setTurn(role) {
+    const easy = isEasy();
+    if (easy) role = 'draw';
     S.turn = role;
-    const pl = playerFor(role, curPage());
+    const pl = easy ? drawer() : playerFor(role, curPage());
     $('#screen-edit').style.setProperty('--turn', pl.color);
     $('#bar-draw').hidden = role !== 'draw'; $('#bar-idea').hidden = role !== 'idea'; $('#bar-write').hidden = role !== 'write';
-    $('#side-idea').hidden = role !== 'idea'; $('#side-draw').hidden = role !== 'draw'; $('#side-write').hidden = role !== 'write';
+    $('#side-idea').hidden = easy || role !== 'idea'; $('#side-draw').hidden = easy || role !== 'draw'; $('#side-write').hidden = easy || role !== 'write';
+    $('#side-easy').hidden = !easy;
     if (role !== 'draw') { S.selId = null; }
     renderTurn(); renderSide(); applyTool(); renderRecUI(); fitStage();
-    $('#btn-next').textContent = role !== 'write' ? '다음 차례 ▶' : (S.pi < nPages() - 1 ? '다음 쪽 ▶' : '🎉 마무리하기');
+    const last = S.pi >= nPages() - 1;
+    $('#btn-next').textContent = easy ? (last ? '🎉 완성!' : '다음 쪽 ▶') : role !== 'write' ? '다음 차례 ▶' : (!last ? '다음 쪽 ▶' : '🎉 마무리하기');
+    $('#btn-swap').textContent = easy ? '🔄 다른 사람이 그릴래요' : '🔄 오늘은 바꿔서';
     $('#btn-prev').disabled = S.pi === 0;
   }
   function renderTurn() {
     const t = $('#turn'); t.innerHTML = '';
+    if (isEasy()) {
+      const pl = drawer(), b = h('div', 'tchip on');
+      b.style.setProperty('--c', pl.color);
+      b.innerHTML = `<span class="av">${esc(pl.name.slice(0, 1))}</span><span>${esc(pl.name)} 차례!<span class="rl">🎨 그림 그리기</span></span>`;
+      t.appendChild(b); return;
+    }
     ORDER.forEach(r => {
       const pl = playerFor(r, curPage()); const b = h('button', 'tchip' + (r === S.turn ? ' on' : ''));
       b.style.setProperty('--c', pl.color);
@@ -253,7 +306,7 @@
       try { m.setPointerCapture(e.pointerId); } catch (x) { }
     });
     m.addEventListener('pointermove', e => {
-      if (!d || e.pointerId !== d.id) return;
+      if (!d || e.pointerId !== d.id || isEasy()) return;
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
       if (!d.moved && Math.hypot(dx, dy) > 10) { d.moved = true; d.el.classList.add('lift'); }
       if (d.moved) d.el.style.transform = `translate(${dx}px,${dy}px)`;
@@ -282,8 +335,33 @@
     const pool = Q(i).p;
     if (!p.cards || p.cardPool !== pool) { p.cards = pick(A.POOLS[pool], 3); p.cardPool = pool; }
   }
+  function renderEasy() {
+    const p = curPage(), i = S.pi, sp = spage(p), st = A.STAGES[sp.s];
+    const qc = $('#qcard'); qc.style.setProperty('--sc', st.color);
+    qc.innerHTML = `<span class="st">${i + 1}쪽 · ${st.name}</span><div class="q">어떤 이야기로 할까요?</div>`;
+    const box = $('#easy-choices'); box.innerHTML = '';
+    sp.c.forEach((t, k) => {
+      const b = h('button', 'choice' + (p.choice === k ? ' on' : ''));
+      b.innerHTML = `<span class="num">${'①②③'[k]}</span><span class="tx">${esc(t)}</span><span class="spk" aria-label="읽어 주기">🔊</span>`;
+      b.onclick = e => {
+        const spk = e.target.closest('.spk');
+        if (!spk) { p.choice = k; p.text = t; markDirty(); renderEasy(); renderMap(); }
+        if (Rd.TTS.ok) { Rd.stopSpeak(); Rd.speak(t, { rate: 1 }); }
+      };
+      box.appendChild(b);
+    });
+    const custom = p.choice == null && p.text;
+    $('#easy-draw').innerHTML = `🎨 <b>${esc(drawer().name)}</b>, 그려 볼까요?<br><span class="big">${esc(sp.d)}</span><br><small>대충 그려도 괜찮아요. ✨ 마법 그림을 누르면 예쁘게 바뀌어요.</small>`;
+    const ta = $('#easy-text'); if (ta !== document.activeElement) ta.value = p.text || '';
+    $('#easy-mine').hidden = !custom;
+    $('#btn-prev').disabled = i === 0;
+  }
+  $('#easy-edit').onclick = () => { const ta = $('#easy-text'); ta.hidden = !ta.hidden; if (!ta.hidden) { ta.value = curPage().text || ''; ta.focus(); } };
+  $('#easy-text').addEventListener('input', e => { const p = curPage(); p.text = e.target.value; p.choice = null; markDirty(); });
+  $('#easy-text').addEventListener('blur', () => { renderEasy(); if (S.dirty) saveNow(); });
   function renderSide() {
     if (!S.book || $('#screen-edit').hidden) return;
+    if (isEasy()) { renderEasy(); return; }
     const p = curPage(), i = S.pi, q = Q(i), st = A.STAGES[q.s];
     const qc = $('#qcard'); qc.style.setProperty('--sc', st.color);
     const d = S.book.dice;
@@ -315,6 +393,7 @@
   /* 그리기 엔진 */
   function applyOp(c, op) {
     if (op.t === 'c') { c.clearRect(0, 0, 1200, 900); return; }
+    if (op.t === 'i') { c.clearRect(0, 0, 1200, 900); c.drawImage(op.img, 0, 0, 1200, 900); return; }
     if (op.t === 'f') { floodFill(c, op.x, op.y, op.c); return; }
     c.save(); c.lineCap = c.lineJoin = 'round'; c.lineWidth = op.w;
     c.globalCompositeOperation = op.e ? 'destination-out' : 'source-over'; c.strokeStyle = c.fillStyle = op.c;
@@ -540,16 +619,36 @@
   /* 상단 버튼 */
   $('#ed-home').onclick = async () => { stopRec(); stopAudio(); await saveNow(); S.book = null; renderShelf(); };
   $('#btn-dice').onclick = () => openDice(false);
-  $('#btn-swap').onclick = () => { const p = curPage(); p.offset = ((p.offset || 0) + 1) % 3; markDirty(); setTurn(S.turn); hint('역할을 바꿨어요! 오늘은 이렇게 해 봐요 🔄'); };
+  $('#btn-swap').onclick = () => { const p = curPage(); p.offset = ((p.offset || 0) + 1) % 3; markDirty(); setTurn(S.turn); hint(isEasy() ? `이번 쪽은 ${drawer().name} 차례예요! 🎨` : '역할을 바꿨어요! 오늘은 이렇게 해 봐요 🔄'); };
   $('#btn-prev').onclick = () => goPage(S.pi - 1, 'idea');
   $('#btn-next').onclick = () => {
     stopRec(); stopAudio();
+    if (isEasy()) {
+      const p = curPage();
+      if (p.choice == null && !p.text) { hint('먼저 위에서 이야기 문장을 하나 골라요 👆'); say('문장을 하나 골라요'); return; }
+      if (S.pi < nPages() - 1) goPage(S.pi + 1); else easyDone();
+      return;
+    }
     const i = ORDER.indexOf(S.turn);
     if (i < 2) setTurn(ORDER[i + 1]);
     else if (S.pi < nPages() - 1) goPage(S.pi + 1, 'idea');
     else openFinish();
   };
-  $('#btn-done').onclick = () => openFinish();
+  $('#btn-done').onclick = () => isEasy() ? easyDone() : openFinish();
+
+  /* 쉬운 모드 완성: 고르지 않은 쪽은 첫 문장으로 채우고 바로 읽기 화면으로 */
+  async function easyDone() {
+    stopRec(); stopAudio(); await saveNow();
+    const b = S.book;
+    let filled = 0;
+    b.pages.forEach(p => { if (p.choice == null && !p.text) { const sp = spage(p, b); if (sp) { p.choice = 0; p.text = sp.c[0]; filled++; } } });
+    if (!b.authors || !b.authors.length) b.authors = S.settings.players.map(p => p.name);
+    b.title = b.title || (storyOf(b) || {}).title || '우리 그림책';
+    b.coverPage = b.coverPage || 0; b.finished = true; b.updated = Date.now();
+    try { await dbPut('books', b); } catch (e) { toast('저장하지 못했어요'); return; }
+    openRead(b);
+    if (filled) toast(`고르지 않은 ${filled}쪽은 첫 번째 문장으로 채웠어요. 책장에서 ‘이어 만들기’로 바꿀 수 있어요.`, 5000);
+  }
 
   /* ---------- 마무리 ---------- */
   async function openFinish() {
@@ -578,5 +677,15 @@
     reader = Rd.mount($('#reader-root'), toReader(b), { onClose: () => { reader.destroy(); reader = null; S.book = null; renderShelf(); } });
   }
 
-  g.App = { S, $, $$, h, esc, uid, modal, confirmBox, toast, show, dbAll, dbPut, dbDel, urlOf, rdPage, toReader, renderShelf, openRead, editBook, newBookFlow, saveSettings, loadSettings, saveNow, A, Rd, say };
+  /* 그림 마법(magic.js)이 쓰는 연결 */
+  const ink = {
+    canvas: cv,
+    replace(img) { const o = { t: 'i', img }; applyOp(ctx(), o); pushOp(o); saveNow(); renderMap(); },
+    context() {
+      const p = curPage(), b = S.book, sp = isEasy() ? spage(p) : null;
+      return { title: b.title || (storyOf(b) || {}).title || '', sentence: p.text || '', draw: sp ? sp.d : (p.idea ? p.idea.t : '') + (p.word ? ' ' + p.word : ''), bg: A.bgName(p.bg) };
+    },
+  };
+
+  g.App = { S, $, $$, h, esc, uid, modal, confirmBox, toast, show, dbAll, dbPut, dbDel, urlOf, rdPage, toReader, renderShelf, openRead, editBook, newBookFlow, saveSettings, loadSettings, saveNow, A, Rd, say, hint, curPage, ink };
 })(window);

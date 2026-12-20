@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>함께 만드는 그림책</title>
-<meta name="theme-color" content="#ffb23f">
+<meta name="theme-color" content="#f6c7a8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
@@ -66,6 +66,7 @@
               <button class="tb" data-act="redo" data-say="다시 하기">↪️</button>
               <button class="tb" data-act="clear" data-say="전체 지우기">🗑️</button>
             </div>
+            <button id="btn-magic" class="btn magic" data-say="마법 그림">✨<span>마법 그림</span></button>
           </div>
           <div id="bar-idea" class="bar bar-idea" hidden>
             <button id="rec" class="btn rec" data-say="녹음하기">🎤 말해요</button>
@@ -82,6 +83,13 @@
       </div>
       <aside class="ed-side">
         <div id="qcard" class="qcard"></div>
+        <div id="side-easy" class="side-sec" hidden>
+          <div id="easy-choices" class="choices"></div>
+          <div id="easy-mine" class="mut" hidden>✏️ 직접 쓴 문장이 들어가 있어요</div>
+          <div id="easy-draw" class="info draw-tip"></div>
+          <button id="easy-edit" class="btn small" data-say="글 고치기">✏️ 글 직접 쓰기·고치기</button>
+          <textarea id="easy-text" hidden placeholder="문장을 직접 써도 돼요" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+        </div>
         <div id="side-idea" class="side-sec">
           <div class="cards-head"><b>카드를 하나 골라요</b><button id="btn-reroll" class="btn small" data-say="다시 뽑기">🔄 다시</button></div>
           <div id="idea-cards" class="idea-cards"></div>
@@ -144,8 +152,10 @@
 <div id="print-area"></div>
 <div id="modal-root"></div>
 <script src="assets.js"></script>
+<script src="stories.js"></script>
 <script src="reader.js"></script>
 <script src="app.js"></script>
+<script src="magic.js"></script>
 <script src="share.js"></script>
 </body>
 </html>

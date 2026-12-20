@@ -94,13 +94,32 @@
       { s: 2, q: '마지막에 어떻게 됐어요?', p: 'end' },
     ],
   };
-  const STAGES = [{ name: '처음', color: '#5cc77a' }, { name: '가운데', color: '#ffb23f' }, { name: '끝', color: '#6f9bff' }];
+  const STAGES = [{ name: '처음', color: '#86c9a0' }, { name: '가운데', color: '#f1b873' }, { name: '끝', color: '#94aeea' }];
+
+  // 수채화 느낌: 가장자리를 물감처럼 흔들고, 색을 파스텔로 옅게, 종이 결을 살짝 얹어요
+  let fid = 0;
+  const wash = n => `<defs>
+    <filter id="${n}" x="-3%" y="-3%" width="106%" height="106%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="4" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="0.5" result="b"/>
+      <feColorMatrix in="b" type="saturate" values="0.72"/>
+    </filter>
+    <filter id="${n}p" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="3" seed="9"/>
+      <feColorMatrix values="0 0 0 0 0.55  0 0 0 0 0.42  0 0 0 0 0.3  0 0 0 0.9 -0.3"/>
+    </filter>
+    <radialGradient id="${n}v" cx="50%" cy="45%" r="75%"><stop offset="60%" stop-color="#fffaf0" stop-opacity="0"/><stop offset="100%" stop-color="#f3dcc0" stop-opacity=".55"/></radialGradient>
+  </defs>`;
 
   g.Assets = {
     BG, ST, POOLS, QS, STAGES,
     bgSvg(id) {
-      const b = BG.find(x => x.id === id) || BG[0];
-      return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${b.svg}</svg>`;
+      const b = BG.find(x => x.id === id) || BG[0], n = 'wc' + (++fid);
+      return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${wash(n)}` +
+        `<rect width="400" height="300" fill="#fffaf2"/><g filter="url(#${n})" opacity=".86"><g transform="translate(-8 -6) scale(1.04)">${b.svg}</g></g>` +
+        `<rect width="400" height="300" fill="#fff6ea" opacity=".16"/><rect width="400" height="300" filter="url(#${n}p)" opacity=".22"/>` +
+        `<rect width="400" height="300" fill="url(#${n}v)"/></svg>`;
     },
     bgName(id) { return (BG.find(x => x.id === id) || BG[0]).name; },
   };
