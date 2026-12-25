@@ -167,23 +167,33 @@
   function settingsHtml() {
     const s = st();
     return `<div class="ai-set"><h3>✨ 그림 마법 (무료 AI)</h3>
-      <label>Worker 주소 <input id="s-ai-url" autocomplete="off" spellcheck="false" placeholder="https://picbook-magic.내이름.workers.dev" value="${esc(s.aiUrl || '')}"></label>
-      <label>Worker 암호 <input id="s-ai-pass" type="password" autocomplete="off" spellcheck="false" value="${esc(s.aiPass || '')}"></label>
+      <div class="ai-f"><label for="s-ai-url">Worker 주소</label><div class="ai-row"><input id="s-ai-url" type="text" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="https://picbook-magic.내이름.workers.dev" value="${esc(s.aiUrl || '')}"><button class="btn small" id="s-ai-paste" type="button">📋 붙여넣기</button></div></div>
+      <div class="ai-f"><label for="s-ai-pass">Worker 암호</label><div class="ai-row"><input id="s-ai-pass" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="MAGIC_PASS에 넣은 암호" value="${esc(s.aiPass || '')}"><button class="btn small" id="s-ai-eye" type="button">👁 보기</button></div></div>
       <label>하루 AI 마법 횟수 <input id="s-ai-per" type="number" min="0" max="200" value="${s.magicPerDay ?? 15}" style="width:90px"></label>
       <div class="row"><button class="btn small" id="s-ai-test" type="button">🔌 연결 확인</button><span id="s-ai-res" class="mut"></span></div>
       <p class="lim">Worker 주소를 비워 두면 기기 안 <b>물감 번지기</b>만 해요. Cloudflare 무료 Worker를 연결하면 AI가 그림을 알아보고 수채화 그림책 그림으로 다시 그려 줘요. 결제 정보가 없어서 요금이 나가지 않고, 하루 무료량을 다 쓰면 그날만 멈춰요(매일 오전 9시에 다시 채워져요).<br>
       마법을 누르면 그 쪽 그림(작게 줄인 것)과 문장이 우리 Worker를 거쳐 Cloudflare로 보내져요. 만드는 법: 저장소의 <code>worker/설치안내.md</code></p></div>`;
   }
+  // 앞뒤 빈칸이나 https:// 를 빠뜨려도 알아서 고쳐요
+  function cleanUrl(v) { v = v.replace(/\s+/g, '').replace(/\/+$/, ''); return !v ? '' : /^https?:\/\//i.test(v) ? v.replace(/^http:/i, 'https:') : 'https://' + v; }
   function settingsSave(root) {
     const s = st();
-    s.aiUrl = $('#s-ai-url', root).value.trim().replace(/\/+$/, '');
-    s.aiPass = $('#s-ai-pass', root).value;
+    s.aiUrl = cleanUrl($('#s-ai-url', root).value);
+    s.aiPass = $('#s-ai-pass', root).value.trim();
     s.magicPerDay = Math.max(0, +$('#s-ai-per', root).value || 0);
   }
   function settingsBind(root) {
+    const box = $('#s-ai-url', root), pass = $('#s-ai-pass', root);
+    $('#s-ai-paste', root).onclick = async () => {
+      try { const t = (await navigator.clipboard.readText()).trim(); if (t) box.value = cleanUrl(t); else throw 0; }
+      catch (e) { $('#s-ai-res', root).textContent = '주소 칸을 누르고 Ctrl+V(태블릿은 길게 눌러 붙여넣기)를 해 주세요'; }
+      box.focus();
+    };
+    $('#s-ai-eye', root).onclick = e => { const hide = pass.type === 'text'; pass.type = hide ? 'password' : 'text'; e.currentTarget.textContent = hide ? '👁 보기' : '🙈 숨기기'; };
     $('#s-ai-test', root).onclick = async () => {
-      const out = $('#s-ai-res', root), u = $('#s-ai-url', root).value.trim(), pw = $('#s-ai-pass', root).value;
-      if (!/^https:\/\//.test(u)) { out.textContent = '❗ https:// 로 시작하는 주소를 넣어 주세요'; return; }
+      const out = $('#s-ai-res', root), u = cleanUrl(box.value), pw = pass.value.trim();
+      if (!u) { out.textContent = '❗ Worker 주소를 먼저 넣어 주세요'; return; }
+      box.value = u;
       out.textContent = '확인 중…';
       try {
         const j = await (await fetch(u)).json();
