@@ -43,6 +43,7 @@
         <div id="stage-box" class="stage-box">
           <div id="stage" class="stage">
             <div class="st-bg"></div>
+            <div id="guide" class="st-guide"></div>
             <canvas id="cv" class="st-draw" width="1200" height="900"></canvas>
             <div id="stl" class="st-layer"></div>
           </div>
@@ -57,12 +58,14 @@
               <button class="tb mv" data-act="grow" data-say="크게" hidden>➕</button>
               <button class="tb mv" data-act="shrink" data-say="작게" hidden>➖</button>
               <button class="tb mv" data-act="rotate" data-say="돌리기" hidden>🔄</button>
-              <button class="tb tool" data-tool="brush" data-say="그리기">✏️</button>
+              <button id="btn-kind" class="tb tool" data-tool="brush" data-say="붓 고르기" aria-label="붓 고르기">✏️</button>
               <button class="tb tool" data-tool="eraser" data-say="지우개">🧽</button>
               <button class="tb tool" data-tool="fill" data-say="색칠하기">🪣</button>
               <button class="tb tool" data-tool="move" data-say="스티커 옮기기">🤚</button>
               <button class="tb" data-act="bg" data-say="배경 고르기">🖼️</button>
               <button class="tb" data-act="sticker" data-say="스티커 붙이기">⭐</button>
+              <button class="tb" data-act="guide" data-say="따라 그리기" aria-label="따라 그리기">👣</button>
+              <button class="tb" data-act="mirror" data-say="거울 그리기" aria-label="거울 그리기">🪞</button>
               <button class="tb" data-act="undo" data-say="되돌리기">↩️</button>
               <button class="tb" data-act="redo" data-say="다시 하기">↪️</button>
               <button class="tb" data-act="clear" data-say="전체 지우기">🗑️</button>
@@ -154,8 +157,12 @@
 <div id="modal-root"></div>
 <script src="assets.js"></script>
 <script src="stories.js"></script>
+<script src="branches.js"></script>
+<script src="fx.js"></script>
+<script src="brushes.js"></script>
 <script src="reader.js"></script>
 <script src="app.js"></script>
+<script src="quiz.js"></script>
 <script src="magic.js"></script>
 <script src="share.js"></script>
 </body>

@@ -54,10 +54,14 @@
     x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
     const bg = await svgImg(p.bg); if (bg) x.drawImage(bg, 0, 0, W, H);
     if (p.drawing) { try { const bm = await createImageBitmap(p.drawing); x.drawImage(bm, 0, 0, W, H); } catch (e) { } }
-    (p.stickers || []).forEach(s => {
+    for (const s of p.stickers || []) {
+      if (s.img) {
+        const im = new Image(); im.src = s.img; try { await im.decode(); } catch (e) { continue; }
+        const w = s.s * W * 1.5, hh = w * im.naturalHeight / im.naturalWidth; x.save(); x.translate(s.x * W, s.y * H); x.rotate(s.r * Math.PI / 180); x.drawImage(im, -w / 2, -hh / 2, w, hh); x.restore(); continue;
+      }
       x.save(); x.translate(s.x * W, s.y * H); x.rotate(s.r * Math.PI / 180);
       x.font = `${s.s * W}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s.e, 0, s.s * W * 0.05); x.restore();
-    });
+    }
     return c;
   }
   function wrapText(x, text, maxW) {
@@ -87,13 +91,13 @@
   /* ---------- 책 파일(HTML 하나) ---------- */
   async function srcText(u) { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.text(); }
   async function buildHtml(b) {
-    const [css, assets, reader] = await Promise.all([srcText('reader.css'), srcText('assets.js'), srcText('reader.js')]);
+    const [css, assets, fx, reader] = await Promise.all([srcText('reader.css'), srcText('assets.js'), srcText('fx.js'), srcText('reader.js')]);
     const pages = [];
     for (const p of b.pages) pages.push({ bg: p.bg, stickers: p.stickers, text: p.text, drawing: p.drawing ? await toDataUrl(p.drawing) : null, audio: p.audio ? await toDataUrl(p.audio) : null });
     const data = JSON.stringify({ title: b.title, authors: b.authors, coverPage: b.coverPage || 0, pages }).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
     const S2 = '</' + 'script>';
     return '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(b.title || '그림책') + '</title><style>html,body{margin:0;height:100%}' + css + '</style></head><body><div id="app" style="height:100vh"></div><script>' +
-      assets + S2 + '<script>' + reader + S2 + '<script>var BOOK=' + data + ';Reader.mount(document.getElementById("app"),BOOK,{note:"우리 가족이 만든 그림책 · 읽기 전용이에요 (고친 내용은 원래 책에 돌아가지 않아요)"});' + S2 + '</body></html>';
+      assets + S2 + '<script>' + fx + S2 + '<script>' + reader + S2 + '<script>var BOOK=' + data + ';Reader.mount(document.getElementById("app"),BOOK,{note:"우리 가족이 만든 그림책 · 읽기 전용이에요 (고친 내용은 원래 책에 돌아가지 않아요)"});' + S2 + '</body></html>';
   }
   async function shareFile(b) {
     if (!b.finished) { toast('먼저 책을 마무리해 주세요 (🎉 다 됐어요)'); return; }

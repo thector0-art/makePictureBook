@@ -1,7 +1,7 @@
 /* 함께 만드는 그림책 — 핵심: 저장, 책장, 만들기 화면 */
 (function (g) {
   'use strict';
-  const A = g.Assets, Rd = g.Reader;
+  const A = g.Assets, Rd = g.Reader, Br = g.Brush, Fx = g.Fx;
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const h = Rd.h, esc = Rd.esc;
@@ -12,10 +12,10 @@
   const BASE = ['write', 'idea', 'draw'];
   const ROLES = { idea: { icon: '💡', name: '이야기' }, draw: { icon: '🎨', name: '그림' }, write: { icon: '✍️', name: '글' } };
   const ORDER = ['idea', 'draw', 'write'];
-  const DEFAULTS = { players: [{ name: '시우', age: 10, color: '#7fa6e6' }, { name: '연우', age: 6, color: '#ee99bd' }, { name: '린우', age: 5, color: '#f2b36b' }], voiceGuide: true, longBook: false, aiUrl: '', aiPass: '', magicPerDay: 15, magicUse: { d: '', n: 0 } };
+  const DEFAULTS = { players: [{ name: '시우', age: 10, color: '#7fa6e6' }, { name: '연우', age: 6, color: '#ee99bd' }, { name: '린우', age: 5, color: '#f2b36b' }], voiceGuide: true, longBook: false, aiUrl: '', aiPass: '', magicPerDay: 15, magicUse: { d: '', n: 0 }, endings: {} };
   const OLD_COLORS = { '#3b82f6': '#7fa6e6', '#ec4899': '#ee99bd', '#f59e0b': '#f2b36b' };
 
-  const S = { settings: null, books: [], book: null, pi: 0, turn: 'idea', tool: 'brush', size: 1, color: COLORS[0], ops: [], redo: [], baseInk: false, inkDirty: false, dirty: false, selId: null, rec: null, audio: null, loadTok: 0 };
+  const S = { settings: null, books: [], book: null, pi: 0, turn: 'idea', tool: 'brush', kind: 'pen', mirror: false, size: 1, color: COLORS[0], ops: [], redo: [], baseInk: false, inkDirty: false, dirty: false, selId: null, rec: null, audio: null, loadTok: 0 };
 
   /* ---------- IndexedDB ---------- */
   let _db;
@@ -68,16 +68,19 @@
   const nPages = () => S.book.pages.length;
   const isEasy = b => { b = b || S.book; return !!(b && b.mode === 'easy'); };
   const storyOf = b => (g.Stories || []).find(s => s.id === (b || S.book).story);
-  const spage = (p, b) => { const s = storyOf(b); return s && s.pages[p.sp != null ? p.sp : 0]; };
+  const isBranch = b => !!(storyOf(b) || {}).branch;
+  const spage = (p, b) => { b = b || S.book; const s = storyOf(b), i = p.sp != null ? p.sp : 0; if (!s) return s; return s.branch ? g.branchPage(s, i, b.pages.map(x => x.choice)) : s.pages[i]; };
+  const forkLeft = b => (b || S.book).pages.findIndex((p, i) => (i === 1 || i === 3) && p.choice == null); // 아직 안 고른 갈림길
   const Q = i => isEasy() ? { s: (spage(S.book.pages[i]) || { s: 1 }).s } : A.QS[nPages()][i];
   function playerFor(role, p) { const o = (p && p.offset) || 0; for (let i = 0; i < 3; i++) if (BASE[(i + o) % 3] === role) return S.settings.players[i]; }
   // 쉬운 모드: 쪽마다 그리는 사람이 한 명씩 돌아가요 (막내부터)
   function drawer(i) { const pl = S.settings.players, ord = [2, 1, 0]; const p = S.book.pages[i == null ? S.pi : i]; return pl[ord[((i == null ? S.pi : i) + ((p && p.offset) || 0)) % 3]]; }
-  function newPage() { return { id: uid(), bg: 'blank', stickers: [], drawing: null, text: '', checks: [0, 0, 0], audio: null, audioType: '', idea: null, word: '', offset: 0, cards: null, cardPool: '' }; }
+  function newPage() { return { id: uid(), guide: null, bg: 'blank', stickers: [], drawing: null, text: '', checks: [0, 0, 0], audio: null, audioType: '', idea: null, word: '', offset: 0, cards: null, cardPool: '' }; }
   function newBook(n) { return { id: uid(), title: '', authors: [], pageCount: n, created: Date.now(), updated: Date.now(), pages: Array.from({ length: n }, newPage), coverPage: 0, finished: false, dice: null }; }
   function newStoryBook(st) {
-    const b = newBook(st.pages.length); b.mode = 'easy'; b.story = st.id; b.title = st.title;
-    b.pages.forEach((p, i) => { p.sp = i; p.bg = st.pages[i].bg; p.choice = null; });
+    const b = newBook(st.branch ? 5 : st.pages.length); b.mode = 'easy'; b.story = st.id; b.title = st.title;
+    b.pages.forEach((p, i) => { p.sp = i; p.choice = null; });
+    b.pages.forEach(p => { p.bg = spage(p, b).bg; });
     return b;
   }
 
@@ -127,7 +130,7 @@
     if (!S.books.length) sh.appendChild(h('div', 'empty', '아직 책이 없어요.<br>✨ 새 책 만들기를 눌러 봐요!'));
     S.books.forEach(b => {
       const el = h('button', 'book');
-      const c = h('div', 'cvr'); c.appendChild(Rd.stage(rdPage(b.pages[b.coverPage || 0] || newPage())));
+      const c = h('div', 'cvr'); c.appendChild(Rd.stage(rdPage(b.pages[b.coverPage || 0] || newPage()), true));
       el.appendChild(c);
       el.appendChild(h('div', '', esc(b.title || '이름 없는 책') + `<small>${b.finished ? '완성 · ' : '만드는 중 · '}${b.pages.length}쪽${isEasy(b) ? ' · 이야기 고르기' : ''}</small>`));
       el.onclick = () => bookMenu(b);
@@ -176,7 +179,7 @@
     const drawList = () => {
       box.innerHTML = '';
       list().forEach(st => {
-        const b = h('button', 'story', `<b>${st.e}</b><span>${esc(st.title)}</span>`); b.style.setProperty('--c', st.color);
+        const found = (S.settings.endings[st.id] || []).length, b = h('button', 'story', `<b>${st.e}</b><span>${esc(st.title)}</span>` + (st.branch ? `<small class="ends" aria-label="찾은 결말 ${found}개, 모두 4개">${'⭐'.repeat(found)}<i>${'⭐'.repeat(4 - found)}</i></small>` : '')); b.style.setProperty('--c', st.color);
         b.dataset.say = st.title; b.onclick = () => start(st);
         box.appendChild(b);
       });
@@ -224,7 +227,7 @@
     S.book = b; show('edit');
     $('#screen-edit').classList.toggle('easy', isEasy());
     $('#btn-done').textContent = isEasy() ? '📖 완성 보기' : '🎉 다 됐어요';
-    if (isEasy() && !['brush', 'eraser'].includes(S.tool)) S.tool = 'brush';
+    S.tool = 'brush';
     fitStage();
     await loadPage(i || 0); setTurn(firstTurn());
   }
@@ -245,10 +248,11 @@
     if (p.drawing) {
       try { const bmp = await createImageBitmap(p.drawing); if (tok !== S.loadTok) return; bctx.drawImage(bmp, 0, 0, 1200, 900); S.baseInk = true; } catch (e) { console.warn(e); }
     }
-    redraw(); renderStickers(); renderMap(); renderSide(); renderTurn(); renderRecUI(); updUndo();
+    redraw(); renderStickers(); renderGuide(); renderMap(); renderSide(); renderTurn(); renderRecUI(); updUndo();
   }
   async function goPage(i, turn) {
     if (i < 0 || i >= nPages()) return;
+    if (isBranch()) { const f = forkLeft(); if (f >= 0 && i > f) { if (S.pi !== f) i = f; hint('먼저 갈림길에서 어느 길로 갈지 골라요 🔀'); if (S.pi === f) return; } }
     stopRec(); stopAudio(); await saveNow();
     await loadPage(i); setTurn(isEasy() ? 'draw' : (turn || 'idea'));
   }
@@ -301,7 +305,7 @@
       const first = i === 0 || Q(i - 1).s !== q.s;
       const b = h('button', 'mp' + (i === S.pi ? ' cur' : '')); b.dataset.i = i; b.style.setProperty('--sc', st.color);
       b.setAttribute('aria-label', (i + 1) + '쪽 ' + st.name);
-      const th = h('div', 'th'); th.appendChild(Rd.stage(rdPage(p)));
+      const th = h('div', 'th'); th.appendChild(Rd.stage(rdPage(p), true));
       b.appendChild(th); b.appendChild(h('div', 'bar2', first ? (i + 1) + '·' + st.name : String(i + 1)));
       m.appendChild(b);
     });
@@ -343,29 +347,43 @@
     const pool = Q(i).p;
     if (!p.cards || p.cardPool !== pool) { p.cards = pick(A.POOLS[pool], 3); p.cardPool = pool; }
   }
+  /* 문장 고르기. 갈림길에서 다른 길로 바꾸면 그 뒤 문장은 새로 골라요 (그림은 그대로) */
+  function pickChoice(p, k, t) {
+    const b = S.book, i = b.pages.indexOf(p), changed = p.choice !== k;
+    p.choice = k; p.text = t;
+    if (isBranch() && changed) {
+      let reset = false;
+      if (i === 1 || i === 3) b.pages.slice(i + 1).forEach(x => { if (x.text) reset = true; x.choice = null; x.text = ''; });
+      b.pages.forEach(x => { x.bg = spage(x).bg; });
+      $('#stage .st-bg').innerHTML = A.bgSvg(p.bg);
+      if (reset) hint('길이 바뀌어서 뒤쪽 이야기도 달라졌어요! 다시 골라 볼까요? 🔀', 6000);
+    }
+    markDirty(); renderEasy(); renderMap();
+  }
   function renderEasy() {
     const p = curPage(), i = S.pi, sp = spage(p), st = A.STAGES[sp.s];
     const qc = $('#qcard'); qc.style.setProperty('--sc', st.color);
-    qc.innerHTML = `<span class="st">${i + 1}쪽 · ${st.name}</span><div class="q">어떤 이야기로 할까요?</div>`;
+    qc.innerHTML = `<span class="st">${i + 1}쪽 · ${st.name}</span><div class="q">${sp.fork ? '🔀 갈림길! 어느 길로 갈까요?' : sp.name ? '🏁 이런 결말이 나왔어요!' : '어떤 이야기로 할까요?'}</div>`;
+    if (sp.name && p.choice == null && !p.text) { p.choice = 0; p.text = sp.c[0]; markDirty(); }
     const box = $('#easy-choices'); box.innerHTML = '';
     sp.c.forEach((t, k) => {
-      const b = h('button', 'choice' + (p.choice === k ? ' on' : ''));
-      b.innerHTML = `<span class="num">${'①②③'[k]}</span><span class="tx">${esc(t)}</span><span class="spk" aria-label="읽어 주기">🔊</span>`;
+      const b = h('button', 'choice' + (sp.fork ? ' fork' : '') + (p.choice === k ? ' on' : ''));
+      b.innerHTML = `<span class="num">${sp.icons ? sp.icons[k] : sp.name ? '🏁' : '①②③'[k]}</span><span class="tx">${esc(t)}</span><span class="spk" aria-label="읽어 주기">🔊</span>`;
       b.onclick = e => {
         const spk = e.target.closest('.spk');
-        if (!spk) { p.choice = k; p.text = t; markDirty(); renderEasy(); renderMap(); }
+        if (!spk) { pickChoice(p, k, t); if (Fx) Fx.sfx(sp.fork ? 'magic' : 'pop'); }
         if (Rd.TTS.ok) { Rd.stopSpeak(); Rd.speak(t, { rate: 1 }); }
       };
       box.appendChild(b);
     });
-    const custom = p.choice == null && p.text;
+    const custom = p.text && (p.choice == null || p.text !== sp.c[p.choice]);
     $('#easy-draw').innerHTML = `🎨 <b>${esc(drawer().name)}</b>, 그려 볼까요?<br><span class="big">${esc(sp.d)}</span><br><small>대충 그려도 괜찮아요. ✨ 마법 그림을 누르면 예쁘게 바뀌어요.</small>`;
     const ta = $('#easy-text'); if (ta !== document.activeElement) ta.value = p.text || '';
     $('#easy-mine').hidden = !custom;
     $('#btn-prev').disabled = i === 0;
   }
   $('#easy-edit').onclick = () => { const ta = $('#easy-text'); ta.hidden = !ta.hidden; if (!ta.hidden) { ta.value = curPage().text || ''; ta.focus(); } };
-  $('#easy-text').addEventListener('input', e => { const p = curPage(); p.text = e.target.value; p.choice = null; markDirty(); });
+  $('#easy-text').addEventListener('input', e => { const p = curPage(); p.text = e.target.value; if (!isBranch()) p.choice = null; markDirty(); });
   $('#easy-text').addEventListener('blur', () => { renderEasy(); if (S.dirty) saveNow(); });
   function renderSide() {
     if (!S.book || $('#screen-edit').hidden) return;
@@ -403,12 +421,7 @@
     if (op.t === 'c') { c.clearRect(0, 0, 1200, 900); return; }
     if (op.t === 'i') { c.clearRect(0, 0, 1200, 900); c.drawImage(op.img, 0, 0, 1200, 900); return; }
     if (op.t === 'f') { floodFill(c, op.x, op.y, op.c); return; }
-    c.save(); c.lineCap = c.lineJoin = 'round'; c.lineWidth = op.w;
-    c.globalCompositeOperation = op.e ? 'destination-out' : 'source-over'; c.strokeStyle = c.fillStyle = op.c;
-    const p = op.p;
-    if (p.length === 1) { c.beginPath(); c.arc(p[0][0], p[0][1], op.w / 2, 0, 7); c.fill(); }
-    else { c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) c.lineTo(p[i][0], p[i][1]); c.stroke(); }
-    c.restore();
+    Br.stroke(c, op);
   }
   function redraw() { const c = ctx(); c.clearRect(0, 0, 1200, 900); c.drawImage(base, 0, 0); S.ops.forEach(o => applyOp(c, o)); }
   function hexRgb(x) { const n = parseInt(x.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
@@ -450,19 +463,18 @@
   const cpt = e => { const r = cv().getBoundingClientRect(); return [(e.clientX - r.left) * 1200 / r.width, (e.clientY - r.top) * 900 / r.height]; };
   (function initDraw() {
     const c = cv(); let op = null, pid = null;
-    const seg = (a, b, o) => { const x = ctx(); x.save(); x.lineCap = x.lineJoin = 'round'; x.lineWidth = o.w; x.globalCompositeOperation = o.e ? 'destination-out' : 'source-over'; x.strokeStyle = o.c; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); x.restore(); };
     c.addEventListener('pointerdown', e => {
       if (S.turn !== 'draw' || !['brush', 'eraser', 'fill'].includes(S.tool) || op || !e.isPrimary && e.pointerType === 'touch') return;
       e.preventDefault(); const pt = cpt(e);
       if (S.tool === 'fill') { const o = { t: 'f', x: Math.round(pt[0]), y: Math.round(pt[1]), c: S.color }; applyOp(ctx(), o); pushOp(o); return; }
       c.setPointerCapture(e.pointerId); pid = e.pointerId;
-      op = { t: 's', c: S.color, w: SIZES[S.size] * (S.tool === 'eraser' ? 2 : 1), e: S.tool === 'eraser', p: [pt] };
-      const x = ctx(); x.save(); x.globalCompositeOperation = op.e ? 'destination-out' : 'source-over'; x.fillStyle = op.c; x.beginPath(); x.arc(pt[0], pt[1], op.w / 2, 0, 7); x.fill(); x.restore();
+      op = { t: 's', c: S.color, w: SIZES[S.size] * (S.tool === 'eraser' ? 2 : 1), e: S.tool === 'eraser', k: S.kind, m: S.mirror, s: Math.floor(Math.random() * 1e9), p: [pt] };
+      Br.seg(ctx(), op, 0);
     });
     c.addEventListener('pointermove', e => {
       if (!op || e.pointerId !== pid) return;
-      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-      (evs.length ? evs : [e]).forEach(ev => { const pt = cpt(ev), last = op.p[op.p.length - 1]; if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 1.5) return; seg(last, pt, op); op.p.push(pt); });
+      const cx = ctx(), evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      (evs.length ? evs : [e]).forEach(ev => { const pt = cpt(ev), last = op.p[op.p.length - 1]; if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 1.5) return; op.p.push(pt); Br.seg(cx, op, op.p.length - 1); });
     });
     const end = e => { if (!op || e.pointerId !== pid) return; const o = op; op = null; pid = null; pushOp(o); };
     c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
@@ -474,6 +486,8 @@
     $$('.tool').forEach(b => b.classList.toggle('on', b.dataset.tool === S.tool));
     $$('.size').forEach(b => { b.classList.toggle('on', +b.dataset.size === S.size); b.hidden = S.tool === 'move'; });
     $$('.mv').forEach(b => b.hidden = S.tool !== 'move');
+    $('#btn-kind').textContent = (Br.KINDS.find(k => k.id === S.kind) || Br.KINDS[0]).e;
+    $('[data-act=mirror]').classList.toggle('on', S.mirror);
     $$('#colors button').forEach(b => b.classList.toggle('on', b.dataset.c === S.color));
     $('#stl').classList.toggle('live', dr && S.tool === 'move');
     $('#stage').classList.toggle('drawing', dr && S.tool !== 'move');
@@ -483,7 +497,7 @@
   (function initBar() {
     const c = $('#colors');
     COLORS.forEach(col => { const b = h('button'); b.style.setProperty('--c', col); b.dataset.c = col; b.setAttribute('aria-label', '색'); b.onclick = () => { S.color = col; if (S.tool === 'eraser' || S.tool === 'move') S.tool = 'brush'; applyTool(); }; c.appendChild(b); });
-    $$('.tool').forEach(b => b.onclick = () => { S.tool = b.dataset.tool; applyTool(); if (S.tool === 'move') hint('스티커를 끌어서 옮겨요 · 두 손가락으로 크기와 돌리기 · 꾹 누르면 지워져요', 6000); });
+    $$('.tool').forEach(b => b.onclick = () => { if (b.id === 'btn-kind' ) kindPicker(); S.tool = b.dataset.tool; applyTool(); if (S.tool === 'move') hint('스티커를 끌어서 옮겨요 · 두 손가락으로 크기와 돌리기 · 꾹 누르면 지워져요', 6000); });
     $$('.size').forEach(b => b.onclick = () => { S.size = +b.dataset.size; if (S.tool === 'fill' || S.tool === 'move') S.tool = 'brush'; applyTool(); });
     $$('[data-act]').forEach(b => b.onclick = () => act(b.dataset.act));
   })();
@@ -493,6 +507,8 @@
     if (a === 'undo') { const o = S.ops.pop(); if (o) { S.redo.push(o); redraw(); S.inkDirty = true; markDirty(); } updUndo(); }
     else if (a === 'redo') { const o = S.redo.pop(); if (o) { S.ops.push(o); applyOp(ctx(), o); S.inkDirty = true; markDirty(); } updUndo(); }
     else if (a === 'clear') confirmBox('전체 지울까요?', '그린 그림이 모두 지워져요. (되돌리기로 다시 살릴 수 있어요)', '지울래요', () => { const o = { t: 'c' }; applyOp(ctx(), o); pushOp(o); }, '아니요');
+    else if (a === 'mirror') { S.mirror = !S.mirror; applyTool(); hint(S.mirror ? '🪞 거울 그리기! 한쪽을 그리면 반대쪽도 똑같이 그려져요' : '거울 그리기를 껐어요'); }
+    else if (a === 'guide') guidePicker();
     else if (a === 'bg') bgPicker();
     else if (a === 'sticker') stickerPicker();
     else if (['grow', 'shrink', 'rotate'].includes(a)) {
@@ -501,30 +517,76 @@
       const el = $(`#stl [data-id="${s.id}"]`); if (el) Rd.applySticker(el, s); markDirty();
     }
   }
+  function kindPicker() {
+    const m = modal('<h2>🖌️ 어떤 붓으로 그릴까요?</h2><div class="kinds"></div><div class="acts"><button class="btn">닫기</button></div>'), box = $('.kinds', m.el);
+    Br.KINDS.forEach(k => {
+      const b = h('button', 'kind' + (S.kind === k.id ? ' on' : ''), `<canvas width="360" height="120"></canvas><span>${k.e} ${k.name}</span>`), c = $('canvas', b).getContext('2d');
+      const p = []; for (let i = 0; i <= 40; i++) p.push([40 + i * 7, 60 + Math.sin(i / 40 * Math.PI * 2) * 26]);
+      Br.stroke(c, { k: k.id, c: S.color === '#ffffff' ? '#f08a84' : S.color, w: 22, s: 5, p }); b.dataset.say = k.name;
+      b.onclick = () => { S.kind = k.id; S.tool = 'brush'; applyTool(); m.close(); say(k.name); };
+      box.appendChild(b);
+    });
+    $('.acts .btn', m.el).onclick = m.close;
+  }
+  /* 따라 그리기 밑그림: 만들 때만 보이고 책에는 안 나와요 */
+  function renderGuide() { $('#guide').innerHTML = Br.guideSvg(curPage().guide); }
+  function guidePicker() {
+    const p = curPage(), m = modal('<h2>👣 따라 그릴 밑그림을 골라요</h2><p class="mut">점선은 그리는 동안만 보이고 책에는 나오지 않아요.</p><div class="pgrid guides"></div><div class="acts"><button class="btn" data-off>밑그림 치우기</button><button class="btn" data-x>닫기</button></div>', 'wide');
+    Br.GUIDES.forEach(x => { const b = h('button', p.guide === x.id ? 'on' : '', Br.guideSvg(x.id) + `<small>${x.name}</small>`); b.dataset.say = x.name; b.onclick = () => { p.guide = x.id; renderGuide(); markDirty(); m.close(); if (S.tool !== 'brush') { S.tool = 'brush'; applyTool(); } hint('점선을 따라 그려 봐요 ✏️'); }; $('.guides', m.el).appendChild(b); });
+    $('[data-off]', m.el).onclick = () => { p.guide = null; renderGuide(); markDirty(); m.close(); };
+    $('[data-x]', m.el).onclick = m.close;
+  }
   function bgPicker() {
     const p = curPage();
     const m = modal('<h2>🖼️ 배경을 골라요</h2><div class="pgrid"></div><div class="acts"><button class="btn">닫기</button></div>');
     const gr = $('.pgrid', m.el);
     A.BG.forEach(b => {
-      const el = h('button', 'bgb' + (p.bg === b.id ? ' on' : '')); el.appendChild(Rd.stage({ bg: b.id, stickers: [] })); el.appendChild(h('small', '', b.name));
+      const el = h('button', 'bgb' + (p.bg === b.id ? ' on' : '')); el.appendChild(Rd.stage({ bg: b.id, stickers: [] }, true)); el.appendChild(h('small', '', b.name));
       el.onclick = () => { p.bg = b.id; $('#stage .st-bg').innerHTML = A.bgSvg(b.id); markDirty(); renderMap(); m.close(); say(b.name); };
       gr.appendChild(el);
     });
     $('.acts .btn', m.el).onclick = m.close;
   }
-  function stickerPicker() {
+  /* 내가 그린 스티커: 다른 쪽, 다른 책에서도 쓸 수 있게 이 기기에 모아 둬요 */
+  const loadMine = async () => { const r = await dbReq('meta', 'readonly', o => o.get('mystickers')); return r ? r.v : []; };
+  const saveMine = v => dbPut('meta', { k: 'mystickers', v });
+  function cutInk() { // 그린 부분만 오려내기
+    const c = cv(), d = ctx().getImageData(0, 0, 1200, 900).data; let x0 = 1200, y0 = 900, x1 = -1, y1 = -1, n = 0;
+    for (let y = 0; y < 900; y += 2) for (let x = 0; x < 1200; x += 2) if (d[(y * 1200 + x) * 4 + 3] > 24) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (n < 60) return null;
+    x0 = Math.max(0, x0 - 8); y0 = Math.max(0, y0 - 8); x1 = Math.min(1200, x1 + 10); y1 = Math.min(900, y1 + 10);
+    const w = x1 - x0, hh = y1 - y0, k = Math.min(1, 420 / Math.max(w, hh)), o = document.createElement('canvas'); o.width = Math.max(1, Math.round(w * k)); o.height = Math.max(1, Math.round(hh * k));
+    o.getContext('2d').drawImage(c, x0, y0, w, hh, 0, 0, o.width, o.height);
+    return { img: o.toDataURL('image/webp', .9), x: (x0 + w / 2) / 1200, y: (y0 + hh / 2) / 900, s: Math.min(.6, w / 1200 / 1.5) };
+  }
+  async function makeMine() {
+    const cut = cutInk(); if (!cut) { hint('먼저 캐릭터를 그린 다음 스티커로 만들어요 ✏️', 6000); return; }
+    const mine = await loadMine(); mine.unshift({ id: uid(), img: cut.img }); await saveMine(mine.slice(0, 30));
+    const o = { t: 'c' }; applyOp(ctx(), o); pushOp(o); curPage().guide = null; renderGuide();
+    addSticker({ img: cut.img }, cut); if (Fx) Fx.sfx('magic'); hint('짜잔! 내 그림이 스티커가 됐어요. 다른 쪽에서도 ⭐에서 꺼내 쓸 수 있어요', 7000);
+  }
+  async function stickerPicker() {
+    const mine = await loadMine().catch(() => []);
     const m = modal('<h2>⭐ 스티커를 골라요</h2><div class="sp"></div><div class="acts"><button class="btn">닫기</button></div>');
     const sp = $('.sp', m.el);
+    sp.appendChild(h('div', 'cat', '내가 그린 스티커')); const mg = h('div', 'pgrid mine'); sp.appendChild(mg); let del = false;
+    const drawMine = () => {
+      mg.innerHTML = '';
+      const mk = h('button', 'mk', '✂️<small>지금 그림을<br>스티커로</small>'); mk.dataset.say = '지금 그림을 스티커로'; mk.onclick = () => { m.close(); makeMine().catch(e => { console.warn(e); toast('스티커를 만들지 못했어요'); }); }; mg.appendChild(mk);
+      mine.forEach(s => { const b = h('button', del ? 'del' : ''), im = h('img'); im.src = s.img; im.alt = '내가 그린 스티커'; b.appendChild(im); b.onclick = async () => { if (del) { mine.splice(mine.indexOf(s), 1); await saveMine(mine); drawMine(); } else { addSticker({ img: s.img }); m.close(); } }; mg.appendChild(b); });
+      if (mine.length) { const x = h('button', 'mk', del ? '✅<small>다 지웠어요</small>' : '🗑️<small>골라서 지우기</small>'); x.onclick = () => { del = !del; drawMine(); }; mg.appendChild(x); }
+    };
+    drawMine();
     A.ST.forEach(cat => {
       sp.appendChild(h('div', 'cat', cat.name)); const gr = h('div', 'pgrid');
-      cat.list.forEach(e => { const b = h('button'); b.textContent = e; b.onclick = () => { addSticker(e); m.close(); }; gr.appendChild(b); });
+      cat.list.forEach(e => { const b = h('button'); b.textContent = e; b.onclick = () => { addSticker({ e }); m.close(); }; gr.appendChild(b); });
       sp.appendChild(gr);
     });
     $('.acts .btn', m.el).onclick = m.close;
   }
-  function addSticker(e) {
-    const st = { id: uid(), e, x: .5, y: .5, s: .16, r: 0 };
-    curPage().stickers.push(st); S.tool = 'move'; S.selId = st.id; renderStickers(); applyTool(); markDirty(); renderMap();
+  function addSticker(what, at) {
+    const st = Object.assign({ id: uid(), x: .5, y: .5, s: .16, r: 0 }, what, at ? { x: at.x, y: at.y, s: at.s } : {});
+    curPage().stickers.push(st); S.tool = 'move'; S.selId = st.id; renderStickers(); applyTool(); markDirty(); renderMap(); if (Fx) Fx.sfx('pop');
     hint('스티커를 끌어서 옮겨요 · 두 손가락으로 크기와 돌리기 · 꾹 누르면 지워져요', 6000);
   }
   function renderStickers() {
@@ -651,6 +713,11 @@
     let filled = 0;
     b.pages.forEach(p => { if (p.choice == null && !p.text) { const sp = spage(p, b); if (sp) { p.choice = 0; p.text = sp.c[0]; filled++; } } });
     if (!b.authors || !b.authors.length) b.authors = S.settings.players.map(p => p.name);
+    if (isBranch(b)) {
+      b.pages.forEach(p => { p.bg = spage(p, b).bg; });
+      const e = S.settings.endings, n = spage(b.pages[4], b).ending, had = e[b.story] || [];
+      if (!had.includes(n)) { e[b.story] = had.concat(n); await saveSettings().catch(() => { }); }
+    }
     b.title = b.title || (storyOf(b) || {}).title || '우리 그림책';
     b.coverPage = b.coverPage || 0; b.finished = true; b.updated = Date.now();
     try { await dbPut('books', b); } catch (e) { toast('저장하지 못했어요'); return; }
@@ -679,10 +746,26 @@
 
   /* ---------- 읽기 ---------- */
   let reader = null;
+  /* 같은 이야기로 다른 결말 만들기: 아직 안 가 본 갈림길부터 이어서 새 책으로 */
+  async function otherEnding(b) {
+    const found = S.settings.endings[b.story] || [], way = b.pages[1].choice || 0;
+    const at = found.includes(way * 2) && found.includes(way * 2 + 1) ? 1 : 3, c = newStoryBook(storyOf(b));
+    c.title = b.title; c.authors = b.authors;
+    c.pages.forEach((p, i) => { if (i < at) { const o = b.pages[i]; Object.assign(p, { drawing: o.drawing, stickers: JSON.parse(JSON.stringify(o.stickers || [])), text: o.text, choice: o.choice, audio: o.audio, audioType: o.audioType, offset: o.offset }); } });
+    c.pages.forEach(p => { p.bg = spage(p, c).bg; });
+    await dbPut('books', c).catch(() => { }); await editBook(c, at); hint('이번에는 다른 길로 가 볼까요? 🔀', 6000);
+  }
   function openRead(b) {
     show('read');
     if (reader) reader.destroy();
-    reader = Rd.mount($('#reader-root'), toReader(b), { onClose: () => { reader.destroy(); reader = null; S.book = null; renderShelf(); } });
+    const leave = () => { reader.destroy(); reader = null; }, acts = []; let ending = null;
+    if (g.Quiz) acts.push({ label: '🧩 배움 놀이', cls: 'violet', onClick: () => g.Quiz.open(b) });
+    if (isEasy(b) && isBranch(b)) {
+      const f = S.settings.endings[b.story] || [];
+      ending = `🏁 결말 「${esc(spage(b.pages[4], b).name)}」<br><small>네 가지 결말 중 ${f.length}개를 찾았어요</small>`;
+      acts.push({ label: f.length >= 4 ? '🔀 다시 다른 길로' : '🔀 다른 결말 만들기', cls: 'green', onClick: () => { leave(); otherEnding(b); } });
+    }
+    reader = Rd.mount($('#reader-root'), toReader(b), { endActions: acts, ending, onClose: () => { leave(); S.book = null; renderShelf(); } });
   }
 
   /* 그림 마법(magic.js)이 쓰는 연결 */

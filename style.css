@@ -176,8 +176,7 @@ code{background:#f6ead9;padding:1px 5px;border-radius:6px;font-size:13px;word-br
 .story span{font-size:19px;font-weight:900;line-height:1.3;word-break:keep-all}
 
 /* 쉬운 모드 화면 */
-.easy .tool[data-tool=fill],.easy .tool[data-tool=move],.easy [data-act=bg],.easy [data-act=sticker],.easy [data-act=redo],.easy #btn-dice{display:none!important}
-.easy .tgrid{grid-template-columns:repeat(4,56px)}
+.easy [data-act=bg],.easy [data-act=redo],.easy #btn-dice{display:none!important}
 .easy .turn .tchip.on{min-width:190px}
 .choices{display:flex;flex-direction:column;gap:8px}
 .choice{border:3px solid transparent;background:#fff;border-radius:20px;padding:10px 10px 10px 8px;min-height:64px;display:flex;align-items:center;gap:8px;text-align:left;font-size:17px;font-weight:700;line-height:1.4;box-shadow:0 3px 0 var(--sh);cursor:pointer;word-break:keep-all}
@@ -233,3 +232,41 @@ code{background:#f6ead9;padding:1px 5px;border-radius:6px;font-size:13px;word-br
 
 /* 놀이터 메인으로 가기 */
 a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;white-space:nowrap}
+
+/* 도구가 늘어서 화면 너비에 맞춰 단추 크기를 정해요 */
+#bar-draw{--b:clamp(36px,calc((100vw - 300px - 170px) / 13 - 5px),58px)}
+.easy #bar-draw{--b:clamp(36px,calc((100vw - 360px - 160px) / 12 - 5px),58px)}
+#bar-draw .colors{grid-template-columns:repeat(6,var(--b));gap:5px}
+#bar-draw .colors button{width:var(--b);height:var(--b)}
+#bar-draw .tgrid{grid-template-columns:repeat(7,var(--b));gap:5px}
+.easy #bar-draw .tgrid{grid-template-columns:repeat(6,var(--b))}
+#bar-draw .tb{width:var(--b);height:var(--b);font-size:calc(var(--b) * .5)}
+#bar-draw .btn.magic{min-width:92px;padding:0 8px;font-size:38px}
+#bar-draw .btn.magic span{font-size:15px}
+.st-guide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:#6b5a8c;opacity:.55}
+.st-guide svg{height:88%}.st-guide path{stroke-dasharray:5 6;stroke-width:2.6}
+.kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.kind{border:4px solid transparent;border-radius:22px;background:#fffaf2;padding:8px;box-shadow:0 4px 0 var(--sh);cursor:pointer}
+.kind canvas{width:100%;display:block}.kind span{font-size:20px;font-weight:900}.kind.on{border-color:var(--turn)}
+.pgrid.guides{grid-template-columns:repeat(auto-fill,minmax(108px,1fr))}
+.pgrid.guides svg{width:84px;height:84px;color:#7a6a9c}
+.pgrid.mine img{max-width:84px;max-height:84px;display:block}
+.pgrid.mine .mk{background:#fff3dc;border:3px dashed #ecc98f;font-size:32px}.pgrid.mine .del{border-color:#ee8c86;animation:shake .4s infinite}
+@keyframes shake{25%{rotate:-2deg}75%{rotate:2deg}}
+.choice.fork{min-height:84px;font-size:18px!important;background:linear-gradient(120deg,#fff,#fdf0dc)}
+.choice.fork .num{font-size:40px}
+.story .ends{font-size:16px;letter-spacing:2px}.story .ends i{opacity:.22;filter:grayscale(1);font-style:normal}
+/* 배움 놀이 */
+.modal.quiz{max-width:780px;text-align:center;background:linear-gradient(170deg,#fffdf8,#fdf1df)}
+.qz-who{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.qz-who button{border:0;border-radius:26px;padding:20px 10px;background:color-mix(in srgb,var(--c) 28%,#fff);box-shadow:0 5px 0 color-mix(in srgb,var(--c) 70%,#fff);font-size:24px;font-weight:900;cursor:pointer}
+.qz-who b{display:flex;width:76px;height:76px;margin:0 auto 8px;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:#fff;font-size:38px}
+.qz-who small{display:block;font-size:15px;color:#94785c}
+.qz-dots{display:flex;gap:10px;justify-content:center;font-size:30px}.qz-dots i{font-style:normal;opacity:.25;filter:grayscale(1)}.qz-dots i.on{opacity:1;filter:none}
+.qz-pic{font-size:84px;line-height:1.15;word-break:break-all}.qz-pic.many{font-size:52px}
+.qz-q{font-size:25px;font-weight:900;line-height:1.5;word-break:keep-all}.qz-q u{text-decoration:none;display:inline-block;min-width:3em;border-bottom:4px dashed #e2b77c}
+.qz-as{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.qz-as button{border:4px solid transparent;border-radius:22px;min-height:84px;background:#fff;box-shadow:0 5px 0 var(--sh);font-size:26px;font-weight:900;cursor:pointer;padding:8px;word-break:keep-all}
+.qz-as.big button{font-size:54px;min-height:110px}.qz-as.long button{font-size:18px}
+.qz-as .ok{background:#dff3e4;border-color:var(--good)}.qz-as .no{opacity:.35}
+.qz-tip{min-height:30px;font-size:19px;font-weight:800;color:#7a5a46}
