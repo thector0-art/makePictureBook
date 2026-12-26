@@ -57,7 +57,9 @@
       $('.acts .btn', m.el).onclick = done;
     };
     const run = p => {
-      const used = new Set(), qs = PLAN[levelOf(p.age)].map(k => MAKE[k](used, text)); let i = 0;
+      const used = new Set(), plan = PLAN[levelOf(p.age)], qs = plan.map(k => MAKE[k](used, text)); let i = 0;
+      // 틀리면 같은 종류의 다른 문제로 바꿔요. 낱말을 많이 썼으면 다시 쓸 수 있게 비워요
+      const other = old => { if (used.size > 12) used.clear(); let q, n = 0; do q = MAKE[plan[i]](used, text); while (q.a === old.a && ++n < 20); return q; };
       const next = () => {
         if (i >= 3) {
           m.el.innerHTML = `<div class="qz-dots">⭐⭐⭐</div><h2>${esc(p.name)}, 참 잘했어요! 🎉</h2><p class="qz-q">세 문제를 모두 풀었어요.</p><div class="acts" style="justify-content:center"><button class="btn" data-w>다른 사람도 할래요</button><button class="btn good" data-x>다 했어요</button></div>`;
@@ -66,18 +68,22 @@
         }
         const q = qs[i];
         m.el.innerHTML = `<div class="qz-dots">${[0, 1, 2].map(k => `<i class="${k < i ? 'on' : ''}">⭐</i>`).join('')}</div>${q.pic ? `<div class="qz-pic ${q.many ? 'many' : ''}">${q.pic}</div>` : ''}<div class="qz-q">${q.q}</div>
-          <div class="qz-as ${q.cls || ''}"></div><div class="qz-tip"></div><div class="acts"><button class="btn" data-s>🔊 다시 듣기</button><button class="btn" data-k>건너뛰기</button><button class="btn" data-x>그만할래요</button></div>`;
-        let solved = false;
+          <div class="qz-as ${q.cls || ''}"></div><div class="qz-tip"></div><div class="acts"><button class="btn" data-s>🔊 다시 듣기</button><button class="btn" data-x>그만할래요</button></div>`;
+        let solved = false, missed = false;
         pick([q.a].concat(q.o), 9).forEach(t => {
           const b = h('button', '', esc(t));
           b.onclick = () => {
-            if (solved || b.classList.contains('no')) return;
+            if (solved || missed || b.classList.contains('no')) return;
             if (t === q.a) { solved = true; b.classList.add('ok'); $('.qz-tip', m.el).textContent = '⭕ ' + q.tip; if (Fx) Fx.sfx('good'); if (levelOf(p.age) !== 'hi') say('맞았어요!'); i++; setTimeout(() => { if (m.back.isConnected && solved) next(); }, 1700); }
-            else { b.classList.add('no'); $('.qz-tip', m.el).textContent = '괜찮아요, 다시 골라 봐요!'; if (Fx) Fx.sfx('no'); if (levelOf(p.age) !== 'hi') say('다시 골라 봐요'); }
+            else {
+              missed = true; b.classList.add('no'); [...b.parentNode.children].forEach(x => { if (x.textContent === q.a) x.classList.add('ok'); });
+              $('.qz-tip', m.el).textContent = `괜찮아요! ${q.tip} 다른 문제를 풀어 봐요.`; if (Fx) Fx.sfx('no'); if (levelOf(p.age) !== 'hi') say('괜찮아요! 다른 문제를 풀어 봐요.');
+              setTimeout(() => { if (m.back.isConnected && qs[i] === q) { qs[i] = other(q); next(); } }, 3200);
+            }
           };
           $('.qz-as', m.el).appendChild(b);
         });
-        $('[data-s]', m.el).onclick = () => say(q.say); $('[data-k]', m.el).onclick = () => { if (solved) return; solved = true; i++; next(); }; $('[data-x]', m.el).onclick = done;
+        $('[data-s]', m.el).onclick = () => say(q.say); $('[data-x]', m.el).onclick = done;
         if (levelOf(p.age) !== 'hi') setTimeout(() => say(q.say), 250);
       };
       next();
