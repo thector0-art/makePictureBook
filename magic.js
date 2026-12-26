@@ -170,7 +170,7 @@
       <div class="ai-f"><label for="s-ai-url">Worker 주소</label><div class="ai-row"><input id="s-ai-url" type="text" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="https://picbook-magic.내이름.workers.dev" value="${esc(s.aiUrl || '')}"><button class="btn small" id="s-ai-paste" type="button">📋 붙여넣기</button></div></div>
       <div class="ai-f"><label for="s-ai-pass">Worker 암호</label><div class="ai-row"><input id="s-ai-pass" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="MAGIC_PASS에 넣은 암호" value="${esc(s.aiPass || '')}"><button class="btn small" id="s-ai-eye" type="button">👁 보기</button></div></div>
       <label>하루 AI 마법 횟수 <input id="s-ai-per" type="number" min="0" max="200" value="${s.magicPerDay ?? 15}" style="width:90px"></label>
-      <div class="row"><button class="btn small" id="s-ai-test" type="button">🔌 연결 확인</button><span id="s-ai-res" class="mut"></span></div>
+      <div class="row"><button class="btn small" id="s-ai-test" type="button">🔌 연결 확인</button><button class="btn small" id="s-ai-qr" type="button">📱 다른 기기로 옮기기 (QR)</button><span id="s-ai-res" class="mut"></span></div>
       <p class="lim">Worker 주소를 비워 두면 기기 안 <b>물감 번지기</b>만 해요. Cloudflare 무료 Worker를 연결하면 AI가 그림을 알아보고 수채화 그림책 그림으로 다시 그려 줘요. 결제 정보가 없어서 요금이 나가지 않고, 하루 무료량을 다 쓰면 그날만 멈춰요(매일 오전 9시에 다시 채워져요).<br>
       마법을 누르면 그 쪽 그림(작게 줄인 것)과 문장이 우리 Worker를 거쳐 Cloudflare로 보내져요. 만드는 법: 저장소의 <code>worker/설치안내.md</code></p></div>`;
   }
@@ -195,16 +195,64 @@
       if (!u) { out.textContent = '❗ Worker 주소를 먼저 넣어 주세요'; return; }
       box.value = u;
       out.textContent = '확인 중…';
-      try {
-        const j = await (await fetch(u)).json();
-        if (!j.ok) { out.textContent = '❗ 응답이 이상해요. 주소를 확인해 주세요'; return; }
-        if (!j.ai) { out.textContent = '⚠️ 연결은 됐는데 Workers AI 바인딩(AI)이 없어요'; return; }
-        const r = await fetch(u, { method: 'POST', headers: { 'X-Magic-Pass': pw } });
-        out.textContent = r.status === 401 ? '❗ 암호가 맞지 않아요' : '✅ 연결됐어요! 저장을 눌러 주세요';
-      } catch (e) { out.textContent = '❗ 연결이 안 돼요. 주소를 확인해 주세요'; }
+      const r = await check(u, pw); out.textContent = r.ok ? '✅ 연결됐어요! 저장을 눌러 주세요' : r.msg;
+    };
+    $('#s-ai-qr', root).onclick = () => {
+      const u = cleanUrl(box.value), pw = pass.value.trim();
+      if (!u || !pw) { $('#s-ai-res', root).textContent = '❗ Worker 주소와 암호를 먼저 넣어 주세요'; return; }
+      box.value = u; showQr(u, pw);
     };
   }
+  async function check(u, pw) {
+    if (/[^\x20-\x7e]/.test(pw)) return { msg: '❗ 암호에 한글이 있으면 연결할 수 없어요. Cloudflare의 MAGIC_PASS와 여기 암호를 영어와 숫자로 바꿔 주세요' };
+    try {
+      const j = await (await fetch(u)).json();
+      if (!j.ok) return { msg: '❗ 응답이 이상해요. 주소를 확인해 주세요' };
+      if (!j.ai) return { msg: '⚠️ 연결은 됐는데 Workers AI 바인딩(AI)이 없어요' };
+      const r = await fetch(u, { method: 'POST', headers: { 'X-Magic-Pass': pw } });
+      return r.status === 401 ? { msg: '❗ 암호가 맞지 않아요' } : { ok: true };
+    } catch (e) { return { msg: '❗ 연결이 안 돼요. 주소를 확인해 주세요' }; }
+  }
 
-  App.magic = { run, settingsHtml, settingsSave, settingsBind, aiReady };
+  /* ---------- 설정을 QR로 다른 기기에 옮기기 ----------
+     QR은 이 기기 안에서 만들고, 값은 주소의 # 뒤에 담아요. # 뒤는 서버로 보내지지 않아요. */
+  const HOME = 'https://thector0-art.github.io/makePictureBook/';
+  const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unpack = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+  function showQr(u, pw) {
+    const here = location.protocol === 'https:' ? location.origin + location.pathname.replace(/index\.html$/, '') : HOME;
+    const q = g.qrcode(0, 'M');
+    try { q.addData(here + '#ai=' + pack({ u, p: pw })); q.make(); } catch (e) { toast('주소나 암호가 너무 길어서 QR로 만들 수 없어요'); return; }
+    const m = modal(`<h2>📱 다른 기기로 옮기기</h2><div class="qr-row"><div class="qr">${q.createSvgTag({ cellSize: 4, margin: 16, scalable: true })}</div>
+      <ol><li>태블릿이나 휴대폰의 <b>카메라</b>로 이 QR을 비춰요.</li><li>화면에 뜨는 <b>주소</b>를 눌러요.</li><li>그림책이 열리면 <b>이 기기에 저장</b>을 눌러요.</li></ol></div>
+      <p class="lim">🔒 이 QR에는 암호가 들어 있어요. 다른 사람에게 보여 주거나 사진으로 보내지 마세요.</p>
+      <div class="acts"><button class="btn primary">닫기</button></div>`, 'qrbox');
+    $('.acts .btn', m.el).onclick = m.close;
+  }
+  /* QR로 열었을 때: 주소창에서 값을 먼저 지우고, 물어본 다음에만 저장해요 */
+  function receive() {
+    const x = /^#ai=([\w-]+)$/.exec(location.hash); if (!x) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    let u = '', p = '', host = '';
+    try { const o = unpack(x[1]), url = new URL(o.u); if (url.protocol === 'https:' && typeof o.p === 'string' && o.p) { u = cleanUrl(o.u); p = o.p; host = url.host; } } catch (e) { }
+    const over = html => { const m = modal(html, 'aiset'); m.back.classList.add('top'); return m; };
+    if (!u) { const b = over('<h2>QR을 읽지 못했어요</h2><p>PC의 어른 설정에서 QR을 다시 띄우고 한 번 더 찍어 주세요.</p><div class="acts"><button class="btn primary">닫기</button></div>'); $('.btn', b.el).onclick = b.close; return; }
+    const same = st().aiUrl === u && st().aiPass === p, had = !!st().aiUrl && !same;
+    const m = over(`<h2>✨ 그림 마법 설정을 받았어요</h2><p>이 기기에서도 AI 그림 마법을 쓸 수 있게 저장할까요?</p><p class="ai-host">연결할 곳: <b>${esc(host)}</b></p>
+      <p class="mut">${had ? '이 기기에 있던 Worker 주소와 암호가 새 것으로 바뀌어요. ' : ''}만든 책과 다른 설정은 그대로예요.</p><p class="lim">우리 집에서 직접 띄운 QR이 아니라면 저장하지 마세요.</p>
+      <div class="acts"><button class="btn" data-n>아니요</button><button class="btn good" data-y>이 기기에 저장</button></div>`);
+    $('[data-n]', m.el).onclick = m.close;
+    $('[data-y]', m.el).onclick = async () => {
+      const old = [st().aiUrl, st().aiPass]; st().aiUrl = u; st().aiPass = p;
+      const done = (t, b) => { m.el.innerHTML = `<h2>${t}</h2><p class="ai-res">${b}</p><div class="acts"><button class="btn primary">그림책 시작하기</button></div>`; $('.btn', m.el).onclick = m.close; };
+      try { await App.saveSettings(); } catch (e) { [st().aiUrl, st().aiPass] = old; done('저장하지 못했어요', '이 브라우저에서는 설정을 저장할 수 없어요. 사생활 보호 모드라면 끄고 다시 찍어 주세요.'); return; }
+      done('✅ 저장했어요', '연결되는지 확인하고 있어요…');
+      const r = await check(u, p);
+      const box = $('.ai-res', m.el); if (box) box.textContent = r.ok ? '연결도 확인했어요! 이제 ✨ 마법 그림을 쓸 수 있어요. 다음에도 지금 이 브라우저로 열어 주세요.' : r.msg.replace('❗ ', '') + ' (설정은 저장해 두었어요)';
+    };
+  }
+  addEventListener('hashchange', receive);
+
+  App.magic = { run, settingsHtml, settingsSave, settingsBind, aiReady, receive };
   $('#btn-magic').onclick = run;
 })(window);

@@ -277,3 +277,12 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .qz-as.big button{font-size:54px;min-height:110px}.qz-as.long button{font-size:18px}
 .qz-as .ok{background:#dff3e4;border-color:var(--good)}.qz-as .no{opacity:.35}
 .qz-tip{min-height:30px;font-size:19px;font-weight:800;color:#7a5a46}
+
+/* 설정을 QR로 옮기기 */
+.modal.qrbox{max-width:760px}
+.qr-row{display:flex;gap:22px;align-items:center}
+.qr{flex:none;width:min(320px,52vh);background:#fff;border:3px solid var(--line);border-radius:18px;padding:4px}.qr svg{display:block;width:100%;height:auto}
+.qr-row ol{margin:0;padding-left:26px;font-size:20px;line-height:1.7;font-weight:700;word-break:keep-all}
+.mback.top{z-index:10000}
+.modal.aiset{max-width:560px;font-size:18px;word-break:keep-all}.ai-host{background:#fdf6ec;border-radius:14px;padding:10px 14px;word-break:break-all}
+@media (max-width:640px){.qr-row{flex-direction:column}.modal.aiset .acts .btn{flex:1}}
