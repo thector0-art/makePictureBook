@@ -204,7 +204,8 @@
     Rd.ttsInit();
     if (q) { viewer(q); return; }
     try { await App.loadSettings(); await App.renderShelf(); }
-    catch (e) { document.body.insertAdjacentHTML('beforeend', '<p style="padding:30px;font-size:20px">이 브라우저에서는 저장 기능(IndexedDB)을 쓸 수 없어요. 사생활 보호 모드를 끄고 다시 열어 주세요.</p>'); }
+    catch (e) { document.body.insertAdjacentHTML('beforeend', '<p style="padding:30px;font-size:20px">이 브라우저에서는 저장 기능(IndexedDB)을 쓸 수 없어요. 사생활 보호 모드를 끄고 다시 열어 주세요.</p>'); return; }
+    App.magic.receive();
   }
   g.addEventListener('DOMContentLoaded', init);
   if (document.readyState !== 'loading') init();
