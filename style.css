@@ -4,9 +4,6 @@ button,input,textarea{font-family:inherit;color:inherit}
 [hidden]{display:none!important}
 #app{position:fixed;inset:0}
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden}
-#rotate{display:none;position:fixed;inset:0;z-index:9999;background:#f4b8a4;color:#fff;align-items:center;justify-content:center;text-align:center;font-size:30px;font-weight:900}
-#rotate .big{font-size:90px}
-@media (orientation:portrait){body:not(.viewer) #rotate{display:flex}}
 
 .btn{min-width:56px;min-height:56px;border:0;border-radius:18px;background:#fff;box-shadow:0 4px 0 var(--sh),0 0 0 2px var(--line) inset;font-size:20px;font-weight:800;padding:0 16px;cursor:pointer;touch-action:manipulation}
 .btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--sh),0 0 0 2px var(--line) inset}
@@ -119,7 +116,7 @@ code{background:#f6ead9;padding:1px 5px;border-radius:6px;font-size:13px;word-br
 
 /* 모달 */
 .mback{position:fixed;inset:0;background:rgba(90,70,54,.45);z-index:500;display:flex;align-items:center;justify-content:center;padding:14px}
-.modal{background:#fff;border-radius:26px;padding:20px 24px;max-width:860px;width:100%;max-height:94vh;overflow:auto;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 0 var(--sh)}
+.modal{background:#fff;border-radius:26px;padding:20px 24px;max-width:860px;width:100%;max-height:calc(94 * var(--vh,1vh));overflow:auto;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 0 var(--sh)}
 .modal h2{margin:0}.modal p{margin:0;line-height:1.5}
 .modal .acts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
@@ -143,7 +140,7 @@ code{background:#f6ead9;padding:1px 5px;border-radius:6px;font-size:13px;word-br
 #print-area{display:none}
 @media print{
   html,body{overflow:visible;height:auto;background:#fff}
-  #app,#modal-root,#rotate,.toast{display:none!important}
+  #app,#modal-root,.toast{display:none!important}
   #print-area{display:block}
   .pp{page-break-after:always;break-after:page;padding:10mm;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .pp .stage{width:100%;aspect-ratio:4/3;margin:0 auto 8mm;box-shadow:none;border:1px solid #ccc}
@@ -224,7 +221,7 @@ code{background:#f6ead9;padding:1px 5px;border-radius:6px;font-size:13px;word-br
 .cats{display:flex;gap:8px;flex-wrap:wrap}
 .cat-chip{border:0;border-radius:999px;padding:10px 16px;min-height:48px;font-size:17px;font-weight:800;background:#fff3dc;box-shadow:0 3px 0 #e6d3b0;cursor:pointer;font-family:inherit;color:inherit}
 .cat-chip.on{background:var(--or,#ffb23f);color:#fff;box-shadow:0 3px 0 var(--orD,#d98a12)}
-.modal.wide .stories{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));max-height:54vh;overflow:auto;padding:4px}
+.modal.wide .stories{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));max-height:calc(54 * var(--vh,1vh));overflow:auto;padding:4px}
 .modal.wide .story{min-height:140px}
 .modal.wide .story b{font-size:52px}
 .modal.wide .story span{font-size:17px}
@@ -241,8 +238,8 @@ code{background:#f6ead9;padding:1px 5px;border-radius:6px;font-size:13px;word-br
 a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;white-space:nowrap}
 
 /* 도구가 늘어서 화면 너비에 맞춰 단추 크기를 정해요 */
-#bar-draw{--b:clamp(36px,calc((100vw - 300px - 170px) / 13 - 5px),58px)}
-.easy #bar-draw{--b:clamp(36px,calc((100vw - 360px - 160px) / 12 - 5px),58px)}
+#bar-draw{--b:clamp(36px,calc((calc(100 * var(--vw,1vw)) - 300px - 170px) / 13 - 5px),58px)}
+.easy #bar-draw{--b:clamp(36px,calc((calc(100 * var(--vw,1vw)) - 360px - 160px) / 12 - 5px),58px)}
 #bar-draw .colors{grid-template-columns:repeat(6,var(--b));gap:5px}
 #bar-draw .colors button{width:var(--b);height:var(--b)}
 #bar-draw .tgrid{grid-template-columns:repeat(7,var(--b));gap:5px}
@@ -281,8 +278,45 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 /* 설정을 QR로 옮기기 */
 .modal.qrbox{max-width:760px}
 .qr-row{display:flex;gap:22px;align-items:center}
-.qr{flex:none;width:min(320px,52vh);background:#fff;border:3px solid var(--line);border-radius:18px;padding:4px}.qr svg{display:block;width:100%;height:auto}
+.qr{flex:none;width:min(320px,calc(52 * var(--vh,1vh)));background:#fff;border:3px solid var(--line);border-radius:18px;padding:4px}.qr svg{display:block;width:100%;height:auto}
 .qr-row ol{margin:0;padding-left:26px;font-size:20px;line-height:1.7;font-weight:700;word-break:keep-all}
 .mback.top{z-index:10000}
 .modal.aiset{max-width:560px;font-size:18px;word-break:keep-all}.ai-host{background:#fdf6ec;border-radius:14px;padding:10px 14px;word-break:break-all}
 @media (max-width:640px){.qr-row{flex-direction:column}.modal.aiset .acts .btn{flex:1}}
+
+/* 세로로 든 기기에서 화면 내용을 돌려 가로로 보여 주기 (rot.js) */
+@media screen{
+  html.rot body{position:fixed;left:0;top:0;width:calc(100 * var(--vw));height:calc(100 * var(--vh));transform-origin:0 0;transform:translateX(calc(100 * var(--vh))) rotate(90deg)}
+  html.rot .shelf,html.rot .map-wrap{touch-action:auto}
+  html.rot .rd-view{touch-action:none}
+}
+
+/* 휴대폰처럼 납작한 화면: 그림 자리가 넓어지게 위아래 줄을 줄여요 */
+@media screen{
+  html.short .ed-top{min-height:52px;padding:2px 8px;border-bottom-width:3px}
+  html.short .ed-top .btn{min-height:44px;min-width:44px;font-size:16px;padding:0 10px}
+  html.short .ed-top .tchip{min-height:42px;padding:2px 8px}
+  html.short .easy .turn .tchip.on,html.short .tchip.on{min-width:0;font-size:15px}
+  html.short .tchip.on .av{width:28px;height:28px;font-size:16px}html.short .tchip.on .rl{display:none}
+  html.short .mp .th{width:44px;height:33px;border-width:2px}html.short .mp .bar2{height:11px;line-height:11px;font-size:9px}
+  html.short #screen-edit{position:absolute}
+  html.short .hint{position:absolute;left:0;right:0;top:54px;z-index:6;pointer-events:none}html.short .hint.show{height:30px;line-height:30px;font-size:14px;opacity:.94}
+  html.short .ed-center{padding:4px 4px 2px}
+  html.short .bar{min-height:0;gap:8px;padding-top:4px}
+  html.short #bar-draw,html.short .easy #bar-draw{--b:clamp(28px,calc((100 * var(--vw,1vw) - 250px - 100px) / 13 - 4px),40px)}
+  html.short #bar-draw .colors,html.short #bar-draw .tgrid{gap:4px}html.short #bar-draw .colors button{border-width:2px}
+  html.short #bar-draw .btn.magic{min-width:58px;min-height:64px;padding:0 4px;font-size:24px;border-radius:18px}html.short #bar-draw .btn.magic span{font-size:11px}
+  html.short .ed-side,html.short .easy .ed-side{width:250px;padding:4px 6px 4px 0;gap:5px}
+  html.short .easy .qcard,html.short .qcard{padding:4px 10px}html.short .qcard .q,html.short .easy .qcard .q{font-size:15px}html.short .qcard .st{font-size:11px}
+  html.short .easy .choice,html.short .choice{font-size:13px!important;min-height:44px;padding:4px 6px}html.short .choice .num{font-size:18px}html.short .choice.fork .num{font-size:26px}
+  html.short .easy .choice .spk{width:32px;height:32px;font-size:15px}
+  html.short .easy .draw-tip{font-size:12px;padding:4px 8px}html.short .easy .draw-tip .big{font-size:15px}
+  html.short .side-nav{gap:5px;position:sticky;bottom:-4px;padding:4px 0;background:#fdf4e9;border-radius:14px 14px 0 0;box-shadow:0 -4px 6px #fdf4e9}html.short .side-nav .btn{min-height:42px;font-size:15px}
+  html.short .modal{padding:10px 16px;gap:8px}html.short .modal h2{font-size:19px}
+  html.short .cats{flex-wrap:nowrap;overflow-x:auto;flex:none}html.short .cat-chip{flex:none;min-height:38px;padding:4px 12px;font-size:14px}
+  html.short .modal.wide .story{min-height:112px;padding:6px}html.short .modal.wide .story b{font-size:38px}html.short .modal.wide .story span{font-size:14px}
+  html.short .modal .acts .btn{min-height:44px;font-size:16px}
+  html.short .rd-top{min-height:48px;padding:3px 12px}html.short .rd-top .rd-btn{min-height:42px;min-width:44px;font-size:18px}
+  html.short .rd-stagewrap{width:min(calc(56 * var(--vw,1vw)),calc((100 * var(--vh,1vh) - 104px) * 4 / 3))}
+  html.short .toast{font-size:14px;padding:8px 16px;bottom:12px}
+}
