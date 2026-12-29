@@ -1,7 +1,7 @@
 /* 함께 만드는 그림책 — 핵심: 저장, 책장, 만들기 화면 */
 (function (g) {
   'use strict';
-  const A = g.Assets, Rd = g.Reader, Br = g.Brush, Fx = g.Fx;
+  const A = g.Assets, Rd = g.Reader, Br = g.Brush, Fx = g.Fx, Rot = g.Rot;
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const h = Rd.h, esc = Rd.esc;
@@ -314,12 +314,12 @@
     const m = $('#map'); let d = null;
     m.addEventListener('pointerdown', e => {
       const b = e.target.closest('.mp'); if (!b) return;
-      d = { i: +b.dataset.i, x: e.clientX, y: e.clientY, moved: false, el: b, id: e.pointerId, rects: $$('.mp', m).map(x => x.getBoundingClientRect()) };
+      d = { i: +b.dataset.i, x: Rot.pt(e).x, y: Rot.pt(e).y, moved: false, el: b, id: e.pointerId, rects: $$('.mp', m).map(x => Rot.rect(x)) };
       try { m.setPointerCapture(e.pointerId); } catch (x) { }
     });
     m.addEventListener('pointermove', e => {
       if (!d || e.pointerId !== d.id || isEasy()) return;
-      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      const dx = Rot.pt(e).x - d.x, dy = Rot.pt(e).y - d.y;
       if (!d.moved && Math.hypot(dx, dy) > 10) { d.moved = true; d.el.classList.add('lift'); }
       if (d.moved) d.el.style.transform = `translate(${dx}px,${dy}px)`;
     });
@@ -328,7 +328,7 @@
       const dd = d; d = null;
       if (!dd.moved) { goPage(dd.i, S.turn); return; }
       let to = dd.i, best = 1e9;
-      dd.rects.forEach((r, k) => { const dist = Math.abs(e.clientX - (r.left + r.width / 2)); if (dist < best) { best = dist; to = k; } });
+      dd.rects.forEach((r, k) => { const dist = Math.abs(Rot.pt(e).x - (r.left + r.width / 2)); if (dist < best) { best = dist; to = k; } });
       dd.el.style.transform = ''; dd.el.classList.remove('lift');
       if (to === dd.i) return;
       stopRec(); await saveNow();
@@ -460,7 +460,7 @@
     S.inkDirty = true; markDirty(); updUndo();
   }
   function updUndo() { $('[data-act=undo]').disabled = !S.ops.length; $('[data-act=redo]').disabled = !S.redo.length; }
-  const cpt = e => { const r = cv().getBoundingClientRect(); return [(e.clientX - r.left) * 1200 / r.width, (e.clientY - r.top) * 900 / r.height]; };
+  const cpt = e => { const r = Rot.rect(cv()); return [(Rot.pt(e).x - r.left) * 1200 / r.width, (Rot.pt(e).y - r.top) * 900 / r.height]; };
   (function initDraw() {
     const c = cv(); let op = null, pid = null;
     c.addEventListener('pointerdown', e => {
@@ -607,8 +607,8 @@
         if (!t) { selectSticker(null); return; }
         const st = curPage().stickers.find(s => s.id === t.dataset.id); if (!st) return;
         selectSticker(st.id);
-        gs = { st, x0: st.x, y0: st.y, px: e.clientX, py: e.clientY, moved: false, pinch: false };
-        ptrs.set(e.pointerId, [e.clientX, e.clientY]); try { stl.setPointerCapture(e.pointerId); } catch (x) { }
+        gs = { st, x0: st.x, y0: st.y, px: Rot.pt(e).x, py: Rot.pt(e).y, moved: false, pinch: false };
+        ptrs.set(e.pointerId, [Rot.pt(e).x, Rot.pt(e).y]); try { stl.setPointerCapture(e.pointerId); } catch (x) { }
         gs.lp = setTimeout(() => {
           if (gs && !gs.moved && ptrs.size === 1) {
             const dead = gs.st, el = $(`#stl [data-id="${dead.id}"]`); gs.dead = true;
@@ -618,17 +618,17 @@
           }
         }, 700);
       } else if (ptrs.size === 1 && !gs.dead) {
-        clearTimeout(gs.lp); gs.moved = true; ptrs.set(e.pointerId, [e.clientX, e.clientY]); try { stl.setPointerCapture(e.pointerId); } catch (x) { }
+        clearTimeout(gs.lp); gs.moved = true; ptrs.set(e.pointerId, [Rot.pt(e).x, Rot.pt(e).y]); try { stl.setPointerCapture(e.pointerId); } catch (x) { }
         const [a, b] = pts(); gs.pinch = true; gs.d0 = dist(a, b) || 1; gs.a0 = ang(a, b); gs.s0 = gs.st.s; gs.r0 = gs.st.r;
       }
     });
     stl.addEventListener('pointermove', e => {
       if (!gs || !ptrs.has(e.pointerId) || gs.dead) return;
-      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      ptrs.set(e.pointerId, [Rot.pt(e).x, Rot.pt(e).y]);
       if (gs.pinch && ptrs.size >= 2) {
         const [a, b] = pts(); gs.st.s = Math.max(.04, Math.min(.6, gs.s0 * dist(a, b) / gs.d0)); gs.st.r = (gs.r0 + (ang(a, b) - gs.a0) * 180 / Math.PI) % 360; apply();
       } else if (!gs.pinch && ptrs.size === 1) {
-        const r = stl.getBoundingClientRect(), dx = e.clientX - gs.px, dy = e.clientY - gs.py;
+        const r = Rot.rect(stl), dx = Rot.pt(e).x - gs.px, dy = Rot.pt(e).y - gs.py;
         if (!gs.moved && Math.hypot(dx, dy) > 8) { gs.moved = true; clearTimeout(gs.lp); }
         if (gs.moved) { gs.st.x = Math.max(0, Math.min(1, gs.x0 + dx / r.width)); gs.st.y = Math.max(0, Math.min(1, gs.y0 + dy / r.height)); apply(); }
       }

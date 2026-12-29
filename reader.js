@@ -71,6 +71,7 @@
     const main = h('div', 'rd-main');
     const prev = h('button', 'rd-btn', '◀'); prev.setAttribute('aria-label', '이전 쪽');
     const next = h('button', 'rd-btn', '▶'); next.setAttribute('aria-label', '다음 쪽');
+    const at = e => g.Rot ? g.Rot.pt(e) : { x: e.clientX, y: e.clientY }; // 화면을 돌려 보여 줄 때의 손가락 자리
     const view = h('div', 'rd-view'); const track = h('div', 'rd-book'); view.appendChild(track);
     main.append(prev, view, next);
     rd.append(top, main);
@@ -112,7 +113,7 @@
       const sl = h('div', 'rd-slide');
       const b = h('button', 'rd-btn', '처음으로 ↺'); b.onclick = () => go(0);
       const tw = h('div', 'rd-textwrap', '<div class="rd-end">끝 🎉<br><small style="font-size:.4em;font-weight:700">지은이: ' + esc((book.authors || []).join(' · ')) + '</small></div>');
-      tw.style.alignItems = 'center'; tw.style.maxWidth = '90vw'; if (opts.ending) tw.appendChild(h('div', 'rd-ending', opts.ending));
+      tw.style.alignItems = 'center'; tw.style.maxWidth = 'calc(90 * var(--vw,1vw))'; if (opts.ending) tw.appendChild(h('div', 'rd-ending', opts.ending));
       const bt = h('div', 'rd-play'); bt.style.justifyContent = 'center'; bt.appendChild(b);
       (opts.endActions || []).forEach(a => { const x = h('button', 'rd-btn ' + (a.cls || ''), esc(a.label)); x.onclick = () => { stopAuto(); resetPlay(); a.onClick(); }; bt.appendChild(x); });
       tw.appendChild(bt);
@@ -225,11 +226,11 @@
     prev.onclick = () => { stopAuto(); go(cur - 1); }; next.onclick = () => { stopAuto(); go(cur + 1); };
     // 손가락으로 책장을 잡고 넘기기
     let d = null;
-    view.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; d = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false, w: view.clientWidth || 1 }; });
+    view.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; d = { x: at(e).x, y: at(e).y, id: e.pointerId, moved: false, w: view.clientWidth || 1 }; });
     view.addEventListener('pointermove', e => {
       if (!d || e.pointerId !== d.id) return;
-      const dx = e.clientX - d.x;
-      if (!d.moved && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(e.clientY - d.y)) { d.moved = true; stopAuto(); rest(); try { view.setPointerCapture(e.pointerId); } catch (x) { } }
+      const dx = at(e).x - d.x;
+      if (!d.moved && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(at(e).y - d.y)) { d.moved = true; stopAuto(); rest(); try { view.setPointerCapture(e.pointerId); } catch (x) { } }
       if (!d.moved) return;
       const f = Math.min(.98, Math.abs(dx) / d.w * 1.2);
       if (dx < 0 && cur < total - 1) { shown([cur, cur + 1]); pose(cur, f); slides[cur]._drag = true; }
@@ -237,7 +238,7 @@
     });
     const end = e => {
       if (!d || e.pointerId !== d.id) return;
-      const dx = e.type === 'pointercancel' ? 0 : e.clientX - d.x, mv = d.moved; d = null;
+      const dx = e.type === 'pointercancel' ? 0 : at(e).x - d.x, mv = d.moved; d = null;
       if (mv) go(cur + (dx < -60 ? 1 : dx > 60 ? -1 : 0));
     };
     view.addEventListener('pointerup', end); view.addEventListener('pointercancel', end);
