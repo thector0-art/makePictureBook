@@ -57,6 +57,7 @@
       $('.acts .btn', m.el).onclick = done;
     };
     const run = p => {
+      window.PGPlay?.who({ 시우: 'siwoo', 연우: 'yeonwoo', 린우: 'rinwoo' }[p.name]);
       const used = new Set(), plan = PLAN[levelOf(p.age)], qs = plan.map(k => MAKE[k](used, text)); let i = 0;
       // 틀리면 같은 종류의 다른 문제로 바꿔요. 낱말을 많이 썼으면 다시 쓸 수 있게 비워요
       const other = old => { if (used.size > 12) used.clear(); let q, n = 0; do q = MAKE[plan[i]](used, text); while (q.a === old.a && ++n < 20); return q; };
@@ -74,9 +75,9 @@
           const b = h('button', '', esc(t));
           b.onclick = () => {
             if (solved || missed || b.classList.contains('no')) return;
-            if (t === q.a) { solved = true; b.classList.add('ok'); $('.qz-tip', m.el).textContent = '⭕ ' + q.tip; if (Fx) Fx.sfx('good'); if (levelOf(p.age) !== 'hi') say('맞았어요!'); i++; setTimeout(() => { if (m.back.isConnected && solved) next(); }, 1700); }
+            if (t === q.a) { window.PGPlay?.quiz(true, 'word'); solved = true; b.classList.add('ok'); $('.qz-tip', m.el).textContent = '⭕ ' + q.tip; if (Fx) Fx.sfx('good'); if (levelOf(p.age) !== 'hi') say('맞았어요!'); i++; setTimeout(() => { if (m.back.isConnected && solved) next(); }, 1700); }
             else {
-              missed = true; b.classList.add('no'); [...b.parentNode.children].forEach(x => { if (x.textContent === q.a) x.classList.add('ok'); });
+              window.PGPlay?.quiz(false, 'word'); missed = true; b.classList.add('no'); [...b.parentNode.children].forEach(x => { if (x.textContent === q.a) x.classList.add('ok'); });
               $('.qz-tip', m.el).textContent = `괜찮아요! ${q.tip} 다른 문제를 풀어 봐요.`; if (Fx) Fx.sfx('no'); if (levelOf(p.age) !== 'hi') say('괜찮아요! 다른 문제를 풀어 봐요.');
               setTimeout(() => { if (m.back.isConnected && qs[i] === q) { qs[i] = other(q); next(); } }, 3200);
             }

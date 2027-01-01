@@ -708,7 +708,7 @@
 
   /* 쉬운 모드 완성: 고르지 않은 쪽은 첫 문장으로 채우고 바로 읽기 화면으로 */
   async function easyDone() {
-    stopRec(); stopAudio(); await saveNow();
+    stopRec(); stopAudio(); await saveNow(); window.PGPlay?.mark('그림책 완성');
     const b = S.book;
     let filled = 0;
     b.pages.forEach(p => { if (p.choice == null && !p.text) { const sp = spage(p, b); if (sp) { p.choice = 0; p.text = sp.c[0]; filled++; } } });
@@ -738,6 +738,7 @@
     $('#f-ok').onclick = async () => {
       b.title = $('#f-title').value.trim() || '이름 없는 책';
       b.authors = $('#f-authors').value.split(/[·,]/).map(s => s.trim()).filter(Boolean);
+      if (!b.finished) window.PGPlay?.mark('그림책 완성');
       b.coverPage = sel; b.finished = true; b.updated = Date.now();
       try { await dbPut('books', b); } catch (e) { toast('저장하지 못했어요'); return; }
       openRead(b);
