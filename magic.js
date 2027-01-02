@@ -60,6 +60,41 @@
     return c;
   }
 
+  /* 놀이터 앱에서는 Worker가 앱의 부탁을 바로 받아 주지 않아서, 웹 그림책의 relay.html을 보이지 않게 열어 그쪽이 대신 보내요.
+     주소를 나눠 적은 까닭: 앱을 묶을 때 github.io 주소는 앱 안 경로로 바뀌는데, 이 주소는 진짜 웹이어야 해요 */
+  const WEB = 'https://' + ['thector0-art', 'github', 'io'].join('.') + '/makePictureBook/';
+  const inApp = location.hostname === 'appassets.androidplatform.net';
+  let bridge = null, askId = 0; const asks = new Map();
+  function openBridge() {
+    return bridge || (bridge = new Promise((ok, no) => {
+      const f = document.createElement('iframe'), home = new URL(WEB + 'relay.html'); f.hidden = true; f.src = home.href;
+      const t = setTimeout(() => { bridge = null; removeEventListener('message', hear); f.remove(); no(new TypeError('relay')); }, 15000);
+      function hear(e) {
+        if (e.source !== f.contentWindow || e.origin !== home.origin || !e.data) return;
+        if (e.data.relay === 'ready') { clearTimeout(t); ok(m => f.contentWindow.postMessage(m, home.origin)); return; }
+        const a = asks.get(e.data.id); if (a) { asks.delete(e.data.id); a(e.data); }
+      }
+      addEventListener('message', hear); document.body.appendChild(f);
+    }));
+  }
+  /* Worker에 부탁하기. form은 [이름, 값] 목록 */
+  async function ask(url, { post, pass, form, signal } = {}) {
+    if (!inApp) {
+      let body; if (form) { body = new FormData(); for (const [k, v] of form) v instanceof Blob ? body.append(k, v, 'drawing.jpg') : body.append(k, v); }
+      const r = await fetch(url, post ? { method: 'POST', signal, headers: { 'X-Magic-Pass': pass || '' }, body } : { signal });
+      return { status: r.status, text: await r.text() };
+    }
+    if (!navigator.onLine) throw new TypeError('offline');
+    const send = await openBridge(), id = ++askId, stopped = () => new DOMException('stop', 'AbortError');
+    if (signal && signal.aborted) throw stopped();
+    return new Promise((ok, no) => {
+      const t = setTimeout(() => { asks.delete(id); send({ id, stop: true }); no(new TypeError('late')); }, 120000);
+      asks.set(id, d => { clearTimeout(t); d.fail ? no(new TypeError('relay')) : ok(d); });
+      if (signal) signal.addEventListener('abort', () => { clearTimeout(t); asks.delete(id); send({ id, stop: true }); no(stopped()); });
+      send({ id, url, post: !!post, pass, form });
+    });
+  }
+
   /* 우리 Worker에 보내기 */
   const KID = {
     pass: '어른 설정의 Worker 암호를 확인해 주세요.',
@@ -71,13 +106,12 @@
     server: '마법 서버가 바빠요. 잠시 뒤에 다시 해 봐요.',
   };
   async function askWorker(src, ctx, fix, signal) {
-    const fd = new FormData();
-    fd.append('image', await scene(src), 'drawing.jpg');
-    fd.append('story', [ctx.sentence, ctx.draw ? '그려 볼 것: ' + ctx.draw : ''].filter(Boolean).join(' / ').slice(0, 280));
-    if (fix) fd.append('hint', fix.slice(0, 40));
-    const r = await fetch(st().aiUrl, { method: 'POST', signal, headers: { 'X-Magic-Pass': st().aiPass || '' }, body: fd });
-    let j = null; try { j = await r.json(); } catch (e) { }
-    if (!r.ok || !j || !j.image) {
+    const form = [['image', await scene(src)]];
+    form.push(['story', [ctx.sentence, ctx.draw ? '그려 볼 것: ' + ctx.draw : ''].filter(Boolean).join(' / ').slice(0, 280)]);
+    if (fix) form.push(['hint', fix.slice(0, 40)]);
+    const r = await ask(st().aiUrl, { post: true, pass: st().aiPass, form, signal });
+    let j = null; try { j = JSON.parse(r.text); } catch (e) { }
+    if (r.status !== 200 || !j || !j.image) {
       const kind = (j && j.error) || (r.status === 401 ? 'pass' : r.status === 429 ? 'quota' : 'server');
       const e = new Error(kind); e.kind = kind; e.kid = KID[kind] || KID.server; throw e;
     }
@@ -171,16 +205,42 @@
       <div class="ai-f"><label for="s-ai-pass">Worker 암호</label><div class="ai-row"><input id="s-ai-pass" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="MAGIC_PASS에 넣은 암호" value="${esc(s.aiPass || '')}"><button class="btn small" id="s-ai-eye" type="button">👁 보기</button></div></div>
       <label>하루 AI 마법 횟수 <input id="s-ai-per" type="number" min="0" max="200" value="${s.magicPerDay ?? 15}" style="width:90px"></label>
       <div class="row"><button class="btn small" id="s-ai-test" type="button">🔌 연결 확인</button><button class="btn small" id="s-ai-qr" type="button">📱 다른 기기로 옮기기 (QR)</button><span id="s-ai-res" class="mut"></span></div>
+      ${family() ? '<label class="ai-fam"><input id="s-ai-fam" type="checkbox" checked> 우리 집 다른 태블릿에도 저절로 넣기</label><p class="lim">켜고 저장하면 주소와 암호를 놀이 기록을 모으는 <b>비공개 저장소</b>에 두고, 기록 모으기가 연결된 태블릿이 그림책을 열 때 받아 가요. 앱을 업데이트해도 다시 넣지 않아도 돼요.</p>' : ''}
       <p class="lim">Worker 주소를 비워 두면 기기 안 <b>물감 번지기</b>만 해요. Cloudflare 무료 Worker를 연결하면 AI가 그림을 알아보고 수채화 그림책 그림으로 다시 그려 줘요. 결제 정보가 없어서 요금이 나가지 않고, 하루 무료량을 다 쓰면 그날만 멈춰요(매일 오전 9시에 다시 채워져요).<br>
       마법을 누르면 그 쪽 그림(작게 줄인 것)과 문장이 우리 Worker를 거쳐 Cloudflare로 보내져요. 만드는 법: 저장소의 <code>worker/설치안내.md</code></p></div>`;
   }
   // 앞뒤 빈칸이나 https:// 를 빠뜨려도 알아서 고쳐요
   function cleanUrl(v) { v = v.replace(/\s+/g, '').replace(/\/+$/, ''); return !v ? '' : /^https?:\/\//i.test(v) ? v.replace(/^http:/i, 'https:') : 'https://' + v; }
   function settingsSave(root) {
-    const s = st();
+    const s = st(), had = !!s.aiUrl;
     s.aiUrl = cleanUrl($('#s-ai-url', root).value);
     s.aiPass = $('#s-ai-pass', root).value.trim();
     s.magicPerDay = Math.max(0, +$('#s-ai-per', root).value || 0);
+    s.aiOff = !s.aiUrl && (had || !!s.aiOff);                       // 일부러 비운 기기에는 다시 넣지 않아요
+    const box = $('#s-ai-fam', root);
+    s.aiFam = !!(box && box.checked && s.aiUrl);
+    if (s.aiFam) { s.aiTell = true; tellFamily(); }
+  }
+
+  /* ---------- 한 번 넣으면 우리 집 태블릿에 모두 ----------
+     놀이 기록 모으기(play/net.js)가 연결돼 있을 때만, 같은 비공개 저장소의 파일 하나에 주소와 암호를 둬요 */
+  const family = () => g.PGNet && PGNet.shared && PGNet.linked() ? PGNet : null;
+  const good = d => d && typeof d.u === 'string' && /^https:\/\/[^\s/]+/.test(d.u) && typeof d.p === 'string' && d.p ? d : null;
+  async function tellFamily() {
+    const N = family(), s = st(); if (!N || !s.aiTell || !s.aiUrl || !s.aiPass) return;
+    try { await N.shared('magic', { v: 1, u: s.aiUrl, p: s.aiPass }); s.aiTell = false; await App.saveSettings(); toast('✨ 그림 마법을 우리 집 태블릿에 나눴어요'); }
+    catch (e) { toast('인터넷이 이어지면 다른 태블릿에도 나눌게요'); }
+  }
+  async function fromFamily() {
+    for (let i = 0; i < 20 && !family(); i++) await new Promise(r => setTimeout(r, 500));
+    const N = family(), s = st(); if (!N) return;
+    if (s.aiTell) return tellFamily();        // 지난번에 못 올린 것부터
+    if (s.aiOff || (s.aiUrl && !s.aiFam)) return;   // 이 기기에만 따로 넣은 설정은 건드리지 않아요
+    let d = null; try { d = good(await N.shared('magic')); } catch (e) { return; }
+    if (!d || $('#s-ai-url') || s.aiTell || (s.aiUrl === d.u && s.aiPass === d.p)) return;   // 어른 설정을 열어 둔 동안에는 바꾸지 않아요
+    const first = !s.aiUrl; s.aiUrl = d.u; s.aiPass = d.p; s.aiFam = true;
+    try { await App.saveSettings(); } catch (e) { return; }
+    if (first) toast('✨ 이제 마법 그림을 쓸 수 있어요!');
   }
   function settingsBind(root) {
     const box = $('#s-ai-url', root), pass = $('#s-ai-pass', root);
@@ -206,21 +266,21 @@
   async function check(u, pw) {
     if (/[^\x20-\x7e]/.test(pw)) return { msg: '❗ 암호에 한글이 있으면 연결할 수 없어요. Cloudflare의 MAGIC_PASS와 여기 암호를 영어와 숫자로 바꿔 주세요' };
     try {
-      const j = await (await fetch(u)).json();
+      const j = JSON.parse((await ask(u)).text);
       if (!j.ok) return { msg: '❗ 응답이 이상해요. 주소를 확인해 주세요' };
       if (!j.ai) return { msg: '⚠️ 연결은 됐는데 Workers AI 바인딩(AI)이 없어요' };
-      const r = await fetch(u, { method: 'POST', headers: { 'X-Magic-Pass': pw } });
+      const r = await ask(u, { post: true, pass: pw });
       return r.status === 401 ? { msg: '❗ 암호가 맞지 않아요' } : { ok: true };
     } catch (e) { return { msg: '❗ 연결이 안 돼요. 주소를 확인해 주세요' }; }
   }
 
   /* ---------- 설정을 QR로 다른 기기에 옮기기 ----------
      QR은 이 기기 안에서 만들고, 값은 주소의 # 뒤에 담아요. # 뒤는 서버로 보내지지 않아요. */
-  const HOME = 'https://thector0-art.github.io/makePictureBook/';
+  const HOME = WEB;
   const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const unpack = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
   function showQr(u, pw) {
-    const here = location.protocol === 'https:' ? location.origin + location.pathname.replace(/index\.html$/, '') : HOME;
+    const here = location.protocol === 'https:' && !inApp ? location.origin + location.pathname.replace(/index\.html$/, '') : HOME;
     const q = g.qrcode(0, 'M');
     try { q.addData(here + '#ai=' + pack({ u, p: pw })); q.make(); } catch (e) { toast('주소나 암호가 너무 길어서 QR로 만들 수 없어요'); return; }
     const m = modal(`<h2>📱 다른 기기로 옮기기</h2><div class="qr-row"><div class="qr">${q.createSvgTag({ cellSize: 4, margin: 16, scalable: true })}</div>
@@ -243,7 +303,7 @@
       <div class="acts"><button class="btn" data-n>아니요</button><button class="btn good" data-y>이 기기에 저장</button></div>`);
     $('[data-n]', m.el).onclick = m.close;
     $('[data-y]', m.el).onclick = async () => {
-      const old = [st().aiUrl, st().aiPass]; st().aiUrl = u; st().aiPass = p;
+      const old = [st().aiUrl, st().aiPass]; st().aiUrl = u; st().aiPass = p; st().aiFam = st().aiOff = st().aiTell = false;
       const done = (t, b) => { m.el.innerHTML = `<h2>${t}</h2><p class="ai-res">${b}</p><div class="acts"><button class="btn primary">그림책 시작하기</button></div>`; $('.btn', m.el).onclick = m.close; };
       try { await App.saveSettings(); } catch (e) { [st().aiUrl, st().aiPass] = old; done('저장하지 못했어요', '이 브라우저에서는 설정을 저장할 수 없어요. 사생활 보호 모드라면 끄고 다시 찍어 주세요.'); return; }
       done('✅ 저장했어요', '연결되는지 확인하고 있어요…');
@@ -253,6 +313,6 @@
   }
   addEventListener('hashchange', receive);
 
-  App.magic = { run, settingsHtml, settingsSave, settingsBind, aiReady, receive };
+  App.magic = { run, settingsHtml, settingsSave, settingsBind, aiReady, receive, fromFamily };
   $('#btn-magic').onclick = run;
 })(window);

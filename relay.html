@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>그림 마법 이어 주기</title><meta name="robots" content="noindex"></head>
+<body><script>
+/* 놀이터 앱 안의 그림책이 그림 마법 Worker와 이야기하도록 이어 주는 쪽이에요.
+   Worker는 이 사이트(github.io)에서 온 부탁만 받아서, 앱이 이 쪽을 보이지 않게 열고 부탁을 건네요.
+   주소와 암호는 부탁할 때마다 앱이 건네주고, 여기에는 아무것도 저장하지 않아요. */
+(() => {
+  const APP = 'https://appassets.androidplatform.net';   // 놀이터 앱
+  if (parent === window) return;
+  const running = new Map();
+  addEventListener('message', async e => {
+    const d = e.data;
+    if (e.source !== parent || e.origin !== APP || !d || typeof d.id !== 'number') return;
+    if (d.stop) { const a = running.get(d.id); if (a) a.abort(); return; }
+    const back = o => parent.postMessage({ id: d.id, ...o }, e.origin), ac = new AbortController();
+    running.set(d.id, ac);
+    try {
+      if (new URL(d.url).protocol !== 'https:') throw 0;
+      const o = { method: d.post ? 'POST' : 'GET', signal: ac.signal, credentials: 'omit' };
+      if (d.post) o.headers = { 'X-Magic-Pass': String(d.pass || '') };
+      if (d.form) { o.body = new FormData(); for (const [k, v] of d.form) v instanceof Blob ? o.body.append(k, v, 'drawing.jpg') : o.body.append(k, v); }
+      const r = await fetch(d.url, o);
+      back({ status: r.status, text: await r.text() });
+    } catch (x) { back({ fail: true }); }
+    running.delete(d.id);
+  });
+  parent.postMessage({ relay: 'ready' }, APP);
+})();
+</script></body></html>
